@@ -13,15 +13,15 @@
 <link rel="canonical" href="https://mooch.agency/prompts/which-artifact">
 <meta property="og:title" content="/which-artifact - Prompt - Mooch">
 <meta property="og:description" content="A free prompt and Claude skill that helps your team decide which Claude artifacts to build for better work, then builds the first one.">
-<meta property="og:image" content="https://mooch.agency/og-which-artifact.png?v=cae85ccb">
+<meta property="og:image" content="https://mooch.agency/og-which-artifact.png?v=b33031ec">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="/which-artifact. Find the artifacts worth building for your team&#39;s work.">
+<meta property="og:image:alt" content="/which-artifact. Find the Claude artifacts worth building for your team.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="/which-artifact - Prompt - Mooch">
 <meta name="twitter:description" content="A free prompt and Claude skill that helps your team decide which Claude artifacts to build for better work, then builds the first one.">
-<meta name="twitter:image" content="https://mooch.agency/og-which-artifact.png?v=cae85ccb">
-<meta name="twitter:image:alt" content="/which-artifact. Find the artifacts worth building for your team&#39;s work.">
+<meta name="twitter:image" content="https://mooch.agency/og-which-artifact.png?v=b33031ec">
+<meta name="twitter:image:alt" content="/which-artifact. Find the Claude artifacts worth building for your team.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
@@ -339,7 +339,7 @@
     margin: 0;
   }
   .shortlist li.skip { background: var(--paper); }
-  .shortlist .n { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .shortlist .n { font-family: var(--mono); font-size: 12px; color: var(--muted-small); }
   .shortlist strong { font-weight: 600; color: var(--black); }
   .shortlist .why { display: block; font-size: 15px; line-height: 1.5; color: var(--muted); margin-top: 4px; text-wrap: pretty; }
   .shortlist .effort {
@@ -358,24 +358,17 @@
 
   /* Skill download: the same card as the prompt box, with a filled chip for
      the one primary action and the five install steps inside it. */
-  .dl-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
+  /* Uses the shared .pill; only sized down to sit in the box head. */
+  .prompt-box-head .pill {
     min-height: 36px;
     padding: 8px 16px;
-    border-radius: 980px;
-    background: var(--black);
-    color: var(--paper);
     font-family: var(--mono);
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.12em;
-    transition: transform var(--t-deliver) var(--ease-deliver);
   }
-  .case-body .dl-btn { border-bottom: none; }
-  .dl-btn:active { transform: scale(0.96); }
-  .dl-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .case-body .prompt-box-head .pill { border-bottom: 1px solid var(--black); }
+  .prompt-box-head .file { white-space: nowrap; }
   .skill-steps {
     list-style: none;
     counter-reset: skill;
@@ -402,7 +395,7 @@
     font-family: var(--mono);
     font-size: 12px;
     letter-spacing: 0.14em;
-    color: var(--muted);
+    color: var(--muted-small);
   }
   .skill-steps strong { font-weight: 600; color: var(--black); }
   .case-body p.note { font-size: 15px; line-height: 1.55; color: var(--muted); }
@@ -539,7 +532,7 @@
   <div class="case-hero-inner">
     <div class="eyebrow reveal d1"><span class="rule"></span> Skill + prompt</div>
     <h1 class="reveal d2">/which-<em>artifact</em></h1>
-    <p class="standfirst reveal d3">Find the Claude artifacts that are worth building for your team&#39;s work.</p>
+    <p class="standfirst reveal d3">Find the Claude artifacts that are worth building for your team.</p>
     <p class="reveal d3"><a class="jump-link" href="#prompt">Skip to the prompt <span aria-hidden="true">&darr;</span></a></p>
     <dl class="case-meta reveal d4">
       <div><dt>Use case</dt><dd>Deciding what your team builds</dd></div>
@@ -593,7 +586,7 @@
     </ol>
 
     <h2><span class="num">&sect; 03</span>Sample shortlist</h2>
-    <p>What a five-person studio got back.</p>
+    <p>A sample shortlist for a five-person studio.</p>
     <div class="shortlist">
       <div class="shortlist-head">Sample output</div>
       <ol>
@@ -644,7 +637,8 @@ If you can&#39;t build artifacts here, write a short build brief I can paste int
 ### Rules
 - Plain English. Explain any technical word the first time you use it.
 - Use my team&#39;s examples, not generic ones.
-- Don&#39;t promise savings. If you estimate time saved, say it&#39;s an estimate.</pre>
+- Don&#39;t promise savings. If you estimate time saved, say it&#39;s an estimate.
+- If the team will share it, say that its AI and connector parts only work for colleagues on a Team or Enterprise plan, and that anyone who opens a shared artifact can see what it stores. Keep client data out of artifacts shared by link.</pre>
       </div>
       <div class="prompt-box-foot">
         <button class="disclosure-toggle" type="button" hidden aria-expanded="false" aria-controls="promptDisclosure">See the full prompt</button>
@@ -655,18 +649,18 @@ If you can&#39;t build artifacts here, write a short build brief I can paste int
     <p>Install it once, then type /which-artifact in any chat. No pasting, and it&#39;s there whenever you want the next idea.</p>
     <div class="prompt-box">
       <div class="prompt-box-head">
-        <span>Skill &middot; which-artifact.zip</span>
-        <a class="dl-btn" href="/.well-known/agent-skills/which-artifact.zip" download="which-artifact.zip" data-download-event="skill_download">Download <span aria-hidden="true">&darr;</span></a>
+        <span>Skill &middot; <span class="file">which-artifact.zip</span></span>
+        <a class="pill" href="/.well-known/agent-skills/which-artifact.zip" download="which-artifact.zip" data-download-event="skill_download">Download <span aria-hidden="true">&darr;</span></a>
       </div>
       <ol class="skill-steps">
         <li><strong>Download the file.</strong> Keep it zipped.</li>
         <li><strong>Turn on file creation.</strong> In Claude, open Settings, then Capabilities, and switch on Code execution and file creation.</li>
-        <li><strong>Upload it.</strong> Customize, then Skills, then +, then Upload a skill. Choose the zip.</li>
+        <li><strong>Upload it.</strong> Customize, then Skills, then +, then Create skill, then Upload a skill. Choose the zip.</li>
         <li><strong>Switch it on.</strong> Make sure its toggle is on in the Skills list.</li>
         <li><strong>Test it.</strong> Start a new chat and type /which-artifact. Claude should ask its first question.</li>
       </ol>
     </div>
-    <p class="note"><strong>Upload not working?</strong> Upload the zip as downloaded, without unzipping it first, and check Code execution and file creation is on. Still stuck? Use the prompt above, it does the same job.</p>
+    <p class="note"><strong>Upload not working?</strong> Upload the zip as downloaded, without unzipping it first, and check Code execution and file creation is on. Works on every plan, including Free. Still stuck? Use the prompt above instead. It does the same job.</p>
 
     <h3>Using Claude Code?</h3>
     <p>Install /which-artifact once and it auto-updates. No copying each time.</p>

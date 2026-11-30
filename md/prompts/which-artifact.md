@@ -6,7 +6,7 @@ Skill + prompt
 
 # /which-*artifact*
 
-Find the Claude artifacts that are worth building for your team's work.
+Find the Claude artifacts that are worth building for your team.
 
 [Skip to the prompt](#prompt)
 
@@ -40,7 +40,7 @@ Three steps, about ten minutes.
 
 ## § 03 Sample shortlist
 
-What a five-person studio got back.
+A sample shortlist for a five-person studio.
 
 Sample output
 
@@ -86,6 +86,7 @@ If you can't build artifacts here, write a short build brief I can paste into Cl
 - Plain English. Explain any technical word the first time you use it.
 - Use my team's examples, not generic ones.
 - Don't promise savings. If you estimate time saved, say it's an estimate.
+- If the team will share it, say that its AI and connector parts only work for colleagues on a Team or Enterprise plan, and that anyone who opens a shared artifact can see what it stores. Keep client data out of artifacts shared by link.
 ```
 
 ### Using Claude? Add it as a skill
@@ -96,11 +97,11 @@ Skill · which-artifact.zip [Download](https://mooch.agency/.well-known/agent-sk
 
 1. **Download the file.** Keep it zipped.
 2. **Turn on file creation.** In Claude, open Settings, then Capabilities, and switch on Code execution and file creation.
-3. **Upload it.** Customize, then Skills, then +, then Upload a skill. Choose the zip.
+3. **Upload it.** Customize, then Skills, then +, then Create skill, then Upload a skill. Choose the zip.
 4. **Switch it on.** Make sure its toggle is on in the Skills list.
 5. **Test it.** Start a new chat and type /which-artifact. Claude should ask its first question.
 
-**Upload not working?** Upload the zip as downloaded, without unzipping it first, and check Code execution and file creation is on. Still stuck? Use the prompt above, it does the same job.
+**Upload not working?** Upload the zip as downloaded, without unzipping it first, and check Code execution and file creation is on. Works on every plan, including Free. Still stuck? Use the prompt above instead. It does the same job.
 
 ### Using Claude Code?
 

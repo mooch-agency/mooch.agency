@@ -105,7 +105,7 @@ card soundlikeme \
 card which-artifact \
   --eyebrow "Skill + prompt" \
   --title "*/which-artifact*" \
-  --subtitle "Find the Claude artifacts worth\nbuilding for your team's work." \
+  --subtitle "Find the Claude artifacts\nworth building for your team." \
   --domain "mooch.agency/prompts/which-artifact" \
   --tint prompt --scale 1.0
 

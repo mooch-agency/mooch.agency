@@ -1,6 +1,6 @@
 ---
 name: which-artifact
-description: Help a team decide which Claude artifacts to build so it does better work. Asks four questions, ranks up to five ideas, then builds the first one. Use for /which-artifact.
+description: Help a team decide which Claude artifacts to build so it does better work. Asks four questions, ranks up to five ideas, then builds the first. Use for /which-artifact or 'what should we build'.
 user-invocable: true
 ---
 
@@ -46,3 +46,4 @@ If you can't build artifacts here, write a short build brief they can paste into
 - Plain English. Explain any technical word the first time you use it.
 - Use the team's own examples, not generic ones.
 - Don't promise savings. If you estimate time saved, say it's an estimate.
+- If the team will share it, say that its AI and connector parts only work for colleagues on a Team or Enterprise plan, and that anyone who opens a shared artifact can see what it stores. Keep client data out of artifacts shared by link.
