@@ -77,7 +77,7 @@ const OG_W = 1200, OG_H = 630, OG_TOL = 0.05;
 // Pages that legitimately sit in the sitemap AND carry noindex: the prompt
 // utility pages are kept discoverable (sitemap + llms.txt) but deliberately not
 // indexed. Anything else in the sitemap with noindex is a real bug.
-const SITEMAP_NOINDEX_ALLOWED = new Set(['prompts/deslop.html', 'prompts/soundlikeme.html']);
+const SITEMAP_NOINDEX_ALLOWED = new Set(['prompts/deslop.html', 'prompts/soundlikeme.html', 'prompts/which-artifact.html']);
 
 // Inline colour literals are never tolerated: every colour must come from a
 // token in tokens.css. This set is intentionally empty: the former #2a2a2c

@@ -32,6 +32,7 @@ const ALLOWED_HOSTS = ["mooch.agency", "localhost", "127.0.0.1"];
 const PAGES = {
   "deslop": "3cb804529ed08134986cdeb19a30f57a",
   "soundlikeme": "3cb804529ed0815fa148cea34d1880ea",
+  "which-artifact": "428804529ed081629134e1f38d8d501b",
   "say-less": "3cb804529ed081e2832ae8ac3dd6bcb9",
 };
 

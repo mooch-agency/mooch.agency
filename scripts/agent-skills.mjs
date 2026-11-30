@@ -37,11 +37,19 @@
 // tested, and the archives are a few KB so compression bought nothing. The
 // header's XFL and OS bytes are pinned too, since zlib writes the host OS
 // into byte 9 and a Mac build would never match a Linux check.
+//
+// Upload zips: a skill named in UPLOAD_ZIPS also gets <name>.zip beside the
+// index, holding <name>/SKILL.md, for people to download from its prompt page
+// and upload in Claude (Customize, Skills, Upload a skill wants a zip with the
+// skill's folder inside it). Not listed in index.json: the RFC has no zip type,
+// and agents already have the file. Same reproducibility rules as the tar:
+// stored entries, a fixed 1980-01-01 timestamp, sorted paths, so --check can
+// verify the bytes.
 // ---------------------------------------------------------------------------
 
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync, rmSync, cpSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { gzipSync } from 'node:zlib';
+import { gzipSync, crc32 } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -49,6 +57,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const SKILLS_DIR = path.join(ROOT, '.well-known', 'agent-skills');
 const INDEX_PATH = path.join(SKILLS_DIR, 'index.json');
+
+// Skills that ship an upload zip for their prompt page (see the header).
+const UPLOAD_ZIPS = new Set(['which-artifact']);
 
 const SCHEMA = 'https://schemas.agentskills.io/discovery/0.2.0/schema.json';
 const URL_BASE = '/.well-known/agent-skills';
@@ -114,6 +125,77 @@ function makeTarGz(files) {
   gz[8] = 0;
   gz[9] = 3;
   return gz;
+}
+
+// ---------------------------------------------------------------------------
+// Reproducible zip (stored, no compression)
+// ---------------------------------------------------------------------------
+// Entries are written uncompressed so the bytes never depend on a zlib build,
+// with DOS time 00:00 and date 1980-01-01 (the format's epoch), Unix modes in
+// the external attributes and paths sorted. A directory entry comes first so
+// tools that expect the folder to exist find it.
+function makeZip(files) {
+  const DOS_TIME = 0;
+  const DOS_DATE = (0 << 9) | (1 << 5) | 1; // 1980-01-01
+  const entries = [];
+  const dirs = new Set();
+  for (const f of files) {
+    const parts = f.name.split('/');
+    for (let i = 1; i < parts.length; i++) dirs.add(parts.slice(0, i).join('/') + '/');
+  }
+  for (const d of [...dirs].sort()) entries.push({ name: d, data: Buffer.alloc(0), mode: 0o40755 });
+  for (const f of [...files].sort((a, b) => (a.name < b.name ? -1 : 1))) entries.push({ ...f, mode: 0o100000 | f.mode });
+
+  const local = [];
+  const central = [];
+  let offset = 0;
+  for (const e of entries) {
+    const name = Buffer.from(e.name, 'utf8');
+    const crc = crc32(e.data) >>> 0;
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0);
+    lh.writeUInt16LE(20, 4);            // version needed
+    lh.writeUInt16LE(0x0800, 6);        // flags: UTF-8 names
+    lh.writeUInt16LE(0, 8);             // method: stored
+    lh.writeUInt16LE(DOS_TIME, 10);
+    lh.writeUInt16LE(DOS_DATE, 12);
+    lh.writeUInt32LE(crc, 14);
+    lh.writeUInt32LE(e.data.length, 18);
+    lh.writeUInt32LE(e.data.length, 22);
+    lh.writeUInt16LE(name.length, 26);
+    lh.writeUInt16LE(0, 28);
+    local.push(lh, name, e.data);
+
+    const ch = Buffer.alloc(46);
+    ch.writeUInt32LE(0x02014b50, 0);
+    ch.writeUInt16LE((3 << 8) | 20, 4); // made by: Unix, spec 2.0
+    ch.writeUInt16LE(20, 6);
+    ch.writeUInt16LE(0x0800, 8);
+    ch.writeUInt16LE(0, 10);
+    ch.writeUInt16LE(DOS_TIME, 12);
+    ch.writeUInt16LE(DOS_DATE, 14);
+    ch.writeUInt32LE(crc, 16);
+    ch.writeUInt32LE(e.data.length, 20);
+    ch.writeUInt32LE(e.data.length, 24);
+    ch.writeUInt16LE(name.length, 28);
+    ch.writeUInt16LE(0, 30);            // extra
+    ch.writeUInt16LE(0, 32);            // comment
+    ch.writeUInt16LE(0, 34);            // disk
+    ch.writeUInt16LE(0, 36);            // internal attrs
+    ch.writeUInt32LE(((e.mode << 16) | (e.name.endsWith('/') ? 0x10 : 0)) >>> 0, 38);
+    ch.writeUInt32LE(offset, 42);
+    central.push(ch, name);
+
+    offset += lh.length + name.length + e.data.length;
+  }
+  const cd = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(cd.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...local, cd, end]);
 }
 
 // ---------------------------------------------------------------------------
@@ -185,6 +267,14 @@ function build() {
       archives.set(`${name}.tar.gz`, tgz);
       skills.push({ name, type: 'archive', description, url: `${URL_BASE}/${name}.tar.gz`, digest: sha256(tgz) });
     }
+
+    if (UPLOAD_ZIPS.has(name)) {
+      archives.set(`${name}.zip`, makeZip(files.map((f) => ({
+        name: `${name}/${f.name}`,
+        mode: f.name.startsWith('scripts/') ? 0o755 : 0o644,
+        data: readFileSync(f.abs),
+      }))));
+    }
   }
 
   const index = JSON.stringify({ $schema: SCHEMA, skills }, null, 2) + '\n';
@@ -227,5 +317,5 @@ if (CHECK) {
 } else {
   writeFileSync(INDEX_PATH, index);
   for (const [rel, bytes] of archives) writeFileSync(path.join(SKILLS_DIR, rel), bytes);
-  console.log(`Wrote .well-known/agent-skills/index.json (${count} skills, ${archives.size} archive(s)).`);
+  console.log(`Wrote .well-known/agent-skills/index.json (${count} skills, ${archives.size} archive(s) incl. upload zips).`);
 }

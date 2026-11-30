@@ -102,6 +102,13 @@ card soundlikeme \
   --domain "mooch.agency/prompts/soundlikeme" \
   --tint prompt --scale 1.1
 
+card which-artifact \
+  --eyebrow "Skill + prompt" \
+  --title "*/which-artifact*" \
+  --subtitle "Find the Claude artifacts worth\nbuilding for your team's work." \
+  --domain "mooch.agency/prompts/which-artifact" \
+  --tint prompt --scale 1.0
+
 card creditcards \
   --eyebrow "Community index" \
   --title "Credit *Cards*" \

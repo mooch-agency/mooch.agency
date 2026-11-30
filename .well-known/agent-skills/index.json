@@ -39,9 +39,9 @@
     {
       "name": "soundlikeme",
       "type": "skill-md",
-      "description": "Learn a user's writing voice from 2-3 samples, generate a voice profile, then rewrite any draft to match their voice. Returns a rewritten draft plus a voice changelog.",
+      "description": "Learn a user's writing voice from 2-3 samples, generate a voice profile, then rewrite any draft to match their voice. Returns a rewritten draft plus a voice changelog, and a saveable profile to reuse in any chat.",
       "url": "/.well-known/agent-skills/soundlikeme/SKILL.md",
-      "digest": "sha256:80985f53841f44c1ac8ecab739f9b17c640b2b8850814f2b3420fdb080457229"
+      "digest": "sha256:1701ab405ed367da5dbe45dcf726b185e2bba6ea00299c67a4c0f72104814d25"
     },
     {
       "name": "vl",
@@ -49,6 +49,13 @@
       "description": "Toggle low-verbosity mode. Constrain the output to the fewest words for a clear, complete answer, without constraining the thinking. Use when the user says \"/vl\", \"low verbosity\", \"be terse\", or \"keep it short\". Stay in this mode until the user explicitly cancels.",
       "url": "/.well-known/agent-skills/vl/SKILL.md",
       "digest": "sha256:0762356c0f7fc43c6a552648473d4941187da9b584f27462c1933e848a9fd6a8"
+    },
+    {
+      "name": "which-artifact",
+      "type": "skill-md",
+      "description": "Help a team decide which Claude artifacts to build so it does better work. Asks four questions, ranks up to five ideas, then builds the first one. Use for /which-artifact.",
+      "url": "/.well-known/agent-skills/which-artifact/SKILL.md",
+      "digest": "sha256:144c0c434a63246aeafeec4b54a617d77a52be4cd2db983fbcc9ea2ad5435f28"
     }
   ]
 }
