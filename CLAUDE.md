@@ -191,6 +191,12 @@ pnpm skills:sync ../skills-repo-staging   # re-copy from a skills-repo clone, th
 pnpm skills:build                          # rebuild index.json + archives from what is vendored
 ```
 
+A skill with its own prompt page can also ship an upload zip
+(`UPLOAD_ZIPS` in `scripts/agent-skills.mjs`): `<name>.zip` beside the index,
+holding `<name>/SKILL.md`, which is what Claude's Upload a skill wants. The
+page's Download button points at it. It is built and `--check`ed like the
+archives (stored entries, fixed timestamps), and not listed in `index.json`.
+
 A skill that is `SKILL.md` alone ships as `type: "skill-md"`. One with
 supporting files ships as a reproducible `.tar.gz` (`type: "archive"`), so its
 relative references still resolve; `scripts/agent-skills.mjs` writes the tar by

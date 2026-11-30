@@ -161,7 +161,7 @@ One API call. No signup, no key.
 
 Continue / Next prompt
 
-- [/soundlikeme *·* make AI write in your voice Feed it a few writing samples, get a voice profile, then rewrite anything to sound like you. →](https://mooch.agency/prompts/soundlikeme)
+- [/which-artifact *·* find what your team should build Four questions, a ranked shortlist of Claude artifacts worth building, then the first one built with you. →](https://mooch.agency/prompts/which-artifact)
 
 Source: https://mooch.agency/prompts/deslop  
 Contact: hey@mooch.agency

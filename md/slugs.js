@@ -14,6 +14,7 @@ export default [
   "privacy",
   "prompts/deslop",
   "prompts/soundlikeme",
+  "prompts/which-artifact",
   "say-less",
   "unblocked",
   "zksync"

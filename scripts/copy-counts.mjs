@@ -62,6 +62,7 @@ const NOTION_VERSION = '2026-03-11';
 const PAGES = [
   { file: 'prompts/deslop.html', pageId: '3cb804529ed08134986cdeb19a30f57a' },
   { file: 'prompts/soundlikeme.html', pageId: '3cb804529ed0815fa148cea34d1880ea' },
+  { file: 'prompts/which-artifact.html', pageId: '428804529ed081629134e1f38d8d501b' },
   { file: 'say-less.html', pageId: '3cb804529ed081e2832ae8ac3dd6bcb9' },
 ];
 
