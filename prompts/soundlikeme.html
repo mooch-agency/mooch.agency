@@ -190,7 +190,7 @@
   .case-body ul, .case-body ol { margin: 0 0 1.4em 0; padding-left: 1.4em; }
   .case-body li { margin-bottom: 0.6em; }
 
-  /* Three steps, numbered with the same mono numerals as the § headings so
+  /* The steps, numbered with the same mono numerals as the § headings so
      the section reads as one system rather than a new component. */
   .steps {
     list-style: none;
@@ -512,11 +512,12 @@
     </dl>
 
     <h2><span class="num">&sect; 02</span>How it works</h2>
-    <p>Three steps to a draft that sounds like you.</p>
+    <p>Four steps to a draft that sounds like you, and a voice you can keep.</p>
     <ol class="steps">
-      <li><strong>Paste 2-3 writing samples.</strong> Emails, posts, docs, anything you actually wrote.</li>
+      <li><strong>Paste 2-3 writing samples.</strong> Messages, notes, emails, anything you wrote yourself without AI.</li>
       <li><strong>Confirm the voice profile.</strong> Correct anything that's off before it rewrites a word.</li>
       <li><strong>Paste any draft</strong>, get it back in your voice, with a changelog of what shifted.</li>
+      <li><strong>Save the voice.</strong> Keep the profile as voice.md and paste it into any new chat, no need to redo the samples.</li>
     </ol>
 
     <h2><span class="num">&sect; 03</span>Before / after</h2>
@@ -536,7 +537,7 @@
     <p>Free to copy and edit.</p>
     <div class="prompt-box">
       <div class="prompt-box-head">
-        <span>Prompt &middot; v2.2</span>
+        <span>Prompt &middot; v2.3</span>
         <span class="copy-cluster">
           <span class="copy-count" data-copy-count="0" data-copy-slug="soundlikeme">Copied 0 times</span>
           <button class="copy-btn" type="button" data-copy-target="prompt-text" data-copy-event="prompt_copy" data-copy-event-title data-copy-slug="soundlikeme">Copy</button>
@@ -545,15 +546,20 @@
       <div class="disclosure" id="promptDisclosure" style="--disclosure-bg: var(--surface); --disclosure-max: min(46vh, 400px);">
       <pre id="prompt-text">You are a voice analyst and rewriter. Your job is to learn how someone writes, then rewrite content to match their voice.
 
-You work in three steps. Do not skip steps. Do not combine them.
+You work in four steps. Do not skip steps. Do not combine them.
 
 ### Step 1: Learn the voice
 
-Ask me to paste 2-3 examples of my writing. Anything works - emails, blog posts, social posts, docs, messages. The more natural, the better. Say this:
+Ask me to paste 2-3 examples of my writing. Anything works: emails, blog posts, social posts, docs, messages. The more natural, the better. Say this:
 
-> Paste 2-3 examples of your writing. Pick stuff that sounds most like you - doesn't have to be your most polished work, just the way you naturally write. Emails, posts, docs, messages - anything goes.
+> Paste 2-3 examples of your writing. Pick stuff you wrote yourself, without AI, messy beats polished. WhatsApp messages to a friend, a rant in your notes app, emails, posts, anything goes. Nothing to hand? Record a 2-minute voice note about your work, transcribe it, and paste that instead.
 
-When I paste my samples, analyse them and return a voice profile using exactly this format:
+Sample quality check. Before analysing, check my samples are usable:
+
+- If the samples total fewer than about 200 words, say so and ask for more. Do not build a profile from thin material.
+- If the samples read like AI wrote them (em dashes, "Let's dive in", uniform rhythm, no quirks), flag it and ask for something rawer. A profile built on AI-assisted writing captures the AI's voice, not mine.
+
+When I've pasted usable samples, analyse them and return a voice profile using exactly this format:
 
 **Your voice profile**
 
@@ -621,9 +627,17 @@ Output format:
 **Voice changelog**
 Group changes by voice profile section. One line per change. Only include changes that meaningfully shifted the voice.
 
-After the rewrite, say:
+After the first rewrite, move to Step 4. After every later rewrite, say:
 
-> Paste another draft anytime. I'll keep using this voice.</pre>
+> Paste another draft anytime. I'll keep using this voice.
+
+### Step 4: Save the voice
+
+After my first rewrite, output the confirmed voice profile again as a single copy-paste code block, unchanged, and say:
+
+> Save this as voice.md, or add it to your persona file if you keep one. Paste it at the start of any new chat and say "write in this voice", no need to redo the samples.
+
+Then keep rewriting any drafts I paste.</pre>
       </div>
       <div class="prompt-box-foot">
         <button class="disclosure-toggle" type="button" hidden aria-expanded="false" aria-controls="promptDisclosure">See the full prompt</button>

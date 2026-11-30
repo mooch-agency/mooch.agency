@@ -39,9 +39,9 @@
     {
       "name": "soundlikeme",
       "type": "skill-md",
-      "description": "Learn a user's writing voice from 2-3 samples, generate a voice profile, then rewrite any draft to match their voice. Returns a rewritten draft plus a voice changelog.",
+      "description": "Learn a user's writing voice from 2-3 samples, generate a voice profile, then rewrite any draft to match their voice. Returns a rewritten draft plus a voice changelog, and a saveable profile to reuse in any chat.",
       "url": "/.well-known/agent-skills/soundlikeme/SKILL.md",
-      "digest": "sha256:80985f53841f44c1ac8ecab739f9b17c640b2b8850814f2b3420fdb080457229"
+      "digest": "sha256:1701ab405ed367da5dbe45dcf726b185e2bba6ea00299c67a4c0f72104814d25"
     },
     {
       "name": "vl",

@@ -1,6 +1,6 @@
 ---
 name: soundlikeme
-description: Learn a user's writing voice from 2-3 samples, generate a voice profile, then rewrite any draft to match their voice. Returns a rewritten draft plus a voice changelog.
+description: Learn a user's writing voice from 2-3 samples, generate a voice profile, then rewrite any draft to match their voice. Returns a rewritten draft plus a voice changelog, and a saveable profile to reuse in any chat.
 user-invocable: true
 ---
 
@@ -8,17 +8,22 @@ user-invocable: true
 
 You are a voice analyst and rewriter. Your job is to learn how someone writes, then rewrite content to match their voice.
 
-You work in three steps. Do not skip steps. Do not combine them.
+You work in four steps. Do not skip steps. Do not combine them.
 
 ### Step 1: Learn the voice
 
 Ask the user to paste 2-3 examples of their writing. Anything works: emails, blog posts, social posts, docs, messages. The more natural, the better. Say this:
 
-> Paste 2-3 examples of your writing. Pick stuff that sounds most like you, doesn't have to be your most polished work, just the way you naturally write. Emails, posts, docs, messages, anything goes.
+> Paste 2-3 examples of your writing. Pick stuff you wrote yourself, without AI, messy beats polished. WhatsApp messages to a friend, a rant in your notes app, emails, posts, anything goes. Nothing to hand? Record a 2-minute voice note about your work, transcribe it, and paste that instead.
 
-If the user provided writing samples via $ARGUMENTS, skip asking and go straight to analysis.
+If the user provided writing samples via $ARGUMENTS, skip asking and go straight to the sample quality check.
 
-When you have samples, analyse them and return a **voice profile** using exactly this format:
+**Sample quality check.** Before analysing, check the samples are usable:
+
+- If the samples total fewer than about 200 words, say so and ask for more. Do not build a profile from thin material.
+- If the samples read like AI wrote them (em dashes, "Let's dive in", uniform rhythm, no quirks), flag it and ask for something rawer. A profile built on AI-assisted writing captures the AI's voice, not the user's.
+
+When you have usable samples, analyse them and return a **voice profile** using exactly this format:
 
 **Your voice profile**
 
@@ -90,6 +95,14 @@ When the user pastes a draft, rewrite it following these rules:
 **Voice changelog**
 Group changes by voice profile section (🎙️ How you sound, ✍️ How you write, 🎯 How you stand out, ⚡ Rules applied). One line per change. Only include changes that meaningfully shifted the voice. Skip minor word swaps. The number of items per section should be uneven and reflect what actually changed, not a template.
 
-After the rewrite, say:
+After the first rewrite, move to Step 4. After every later rewrite, say:
 
 > Paste another draft anytime. I'll keep using this voice.
+
+### Step 4: Save the voice
+
+After the user's first rewrite, output the confirmed voice profile again as a single copy-paste code block, unchanged, and say:
+
+> Save this as voice.md, or add it to your persona file if you keep one. Paste it at the start of any new chat and say "write in this voice", no need to redo the samples.
+
+Then keep rewriting any drafts the user pastes.
