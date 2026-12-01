@@ -54,6 +54,8 @@ const deps = {
   fetch: (url, init) => fetch(url, init),
 };
 
+// OpenSea's JSON is untyped here; the handler checks every field it reads.
+/** @returns {Promise<any>} */
 async function opensea(path) {
   const headers = { accept: "application/json" };
   if (process.env.OPENSEA_API_KEY) headers["x-api-key"] = process.env.OPENSEA_API_KEY;

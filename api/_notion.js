@@ -18,7 +18,8 @@ const NOTION_VERSION = "2026-03-11";
 const TIMEOUT_MS = 8000;
 
 function timeoutError() {
-  const e = new Error("Notion timed out");
+  // The tag rides on the Error itself; the cast tells the type check so.
+  const e = /** @type {Error & { notionTimeout?: boolean }} */ (new Error("Notion timed out"));
   e.notionTimeout = true;
   return e;
 }
@@ -27,6 +28,13 @@ function isNotionTimeout(e) {
   return !!(e && e.notionTimeout);
 }
 
+/**
+ * @param {string} path
+ * @param {string} method
+ * @param {object} [body]
+ * @param {{ timeoutMs?: number, fetchImpl?: typeof fetch }} [opts] fetchImpl is for tests
+ * @returns {Promise<any>} Notion's JSON, untyped; callers read what they need
+ */
 async function notion(path, method, body, { timeoutMs = TIMEOUT_MS, fetchImpl } = {}) {
   const token = process.env.NOTION_TOKEN;
   if (!token) throw new Error("NOTION_TOKEN not set");
@@ -47,7 +55,7 @@ async function notion(path, method, body, { timeoutMs = TIMEOUT_MS, fetchImpl } 
     if (e && (e.name === "TimeoutError" || e.name === "AbortError")) throw timeoutError();
     throw e;
   }
-  const data = await res.json().catch(() => ({}));
+  const data = /** @type {any} */ (await res.json().catch(() => ({})));
   if (!res.ok) {
     throw new Error((data && data.message) || `Notion ${res.status}`);
   }

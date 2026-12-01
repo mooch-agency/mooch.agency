@@ -1,0 +1,23 @@
+{
+  // Type check (no build) of the server JS: the serverless functions and the
+  // routing middleware. Run by `pnpm typecheck` and CI's fast job.
+  //
+  // Not strict, on purpose: this is untyped CommonJS, and the goal is the
+  // bugs a compiler finds for free (a name used before it exists, a call
+  // with the wrong arity, a property that is never there), not annotations.
+  // Scoped to api/ and middleware.js only: the page scripts and build
+  // scripts are covered by ESLint, and mooch-cards/ has its own tsconfig.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2022",
+    "lib": ["es2022"],
+    "types": ["node"],
+    "skipLibCheck": true
+  },
+  "include": ["api/**/*.js", "middleware.js"]
+}

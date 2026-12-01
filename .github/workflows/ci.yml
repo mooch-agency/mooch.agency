@@ -4,7 +4,7 @@ name: CI
 # manually-run pre-launch-website-check skill with checks every PR must pass.
 #
 # Jobs:
-#   fast         lint + HTML validation + internal/sitemap link check + scripts/check-site.mjs + unit tests
+#   fast         lint + type check + HTML validation + internal/sitemap link check + scripts/check-site.mjs + unit tests
 #   security     secret scanning (gitleaks CLI) + pnpm audit   (runs in parallel with fast)
 #   audit-tests  audit/ unit tests                             (runs in parallel with fast)
 #   a11y-perf    axe-core + Lighthouse CI budgets              (runs after fast)
@@ -56,6 +56,12 @@ jobs:
       #    three weeks in Nov 2026 with every other check green.
       - name: Lint
         run: pnpm lint
+
+      # 0b. Type check of the server JS (api/, middleware.js) with checkJs,
+      #     not strict, no emit. About a second. It reports the same
+      #     shadowed-import bug as "used before its declaration".
+      - name: Type check
+        run: pnpm typecheck
 
       # 1. Valid HTML across the shipped site (non-shipped pages are skipped via
       #    .htmlvalidateignore, which mirrors check-site.mjs's exclusion list).
