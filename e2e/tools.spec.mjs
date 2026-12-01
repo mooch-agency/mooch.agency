@@ -5,15 +5,22 @@
 //
 // No network and no functions: the static site is served as files (as
 // Vercel serves it, clean URLs), every request leaving localhost is
-// aborted, and each /api/ call is answered by the test that expects it,
-// with the reply shape read from the endpoint's own code. Every happy path
-// asserts its route was hit, so a page that silently stopped calling the
-// API cannot pass.
+// aborted, and each /api/ call is answered by the test that expects it.
+// For rewrite, say-less, creditcards-stats and copy-count the reply comes
+// from scripts/api-replies.mjs, which those endpoints' unit tests assert
+// they really send, so a change to what an endpoint sends shows up here.
+// The axbeat-lead and audit fakes are hand-written from the endpoint code
+// (no unit tests to share with yet) and can drift. Every happy path asserts
+// its route was hit, so a page that silently stopped calling the API cannot
+// pass.
 
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// As a namespace: the paulgraham block has its own rewrite() helper, which
+// would shadow a bare `rewrite` import.
+import * as REPLIES from '../scripts/api-replies.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -65,12 +72,9 @@ test.describe('say-less', () => {
     await page.addInitScript(() => localStorage.setItem('sayless_intercept_done', '1'));
   });
 
-  const answered = sse([
-    'data: {"arm":"default","delta":"A long plain answer, padded out."}\n\n',
-    'data: {"arm":"sayless","delta":"Short."}\n\n',
-    'data: {"arm":"default","done":true,"words":6}\n\n',
-    'data: {"arm":"sayless","done":true,"words":1}\n\n',
-  ]);
+  const answered = sse(REPLIES.sayLess.events.map((e) => `data: ${JSON.stringify(e)}\n\n`));
+  const plainText = REPLIES.sayLess.deltas.default.join('');
+  const terseText = REPLIES.sayLess.deltas.sayless.join('');
 
   async function ask(page, q) {
     await page.locator('#q').fill(q);
@@ -80,13 +84,14 @@ test.describe('say-less', () => {
   test('an ask streams both answers and states the saving', async ({ page }) => {
     const hits = await answer(page, '**/api/say-less?*', answered);
     await page.goto('/say-less');
-    await ask(page, 'Why is the sky blue?');
+    await ask(page, REPLIES.sayLess.question);
 
-    await expect(page.locator('#b')).toContainText('Short.');
-    await expect(page.locator('#a')).toContainText('A long plain answer');
+    await expect(page.locator('#b')).toContainText(terseText);
+    await expect(page.locator('#a')).toContainText(plainText);
+    // 6 words against 1, from the shared done events.
     await expect(page.locator('#deltaNote')).toHaveText('83% shorter with Say Less.');
     expect(hits).toHaveLength(1);
-    expect(new URL(hits[0].url()).searchParams.get('q')).toBe('Why is the sky blue?');
+    expect(new URL(hits[0].url()).searchParams.get('q')).toBe(REPLIES.sayLess.question);
   });
 
   test('a refused ask shows the page\'s own error and the next ask works', async ({ page }) => {
@@ -110,7 +115,8 @@ test.describe('say-less', () => {
 // --- /paulgraham: one SSE stream over fetch (api/rewrite.js) -----------------
 
 test.describe('paulgraham', () => {
-  const rewritten = sse(['data: "Startups "\n\n', 'data: "win big."\n\n', 'event: done\ndata: end\n\n']);
+  const rewritten = sse([REPLIES.rewrite.stream]);
+  const rewrittenText = REPLIES.rewrite.deltas.join('');
 
   async function rewrite(page) {
     await page.locator('#input').fill('It is frequently asserted that one should start small.');
@@ -122,7 +128,7 @@ test.describe('paulgraham', () => {
     await page.goto('/paulgraham');
     await rewrite(page);
 
-    await expect(page.locator('#output')).toHaveText('Startups win big.');
+    await expect(page.locator('#output')).toHaveText(rewrittenText);
     await expect(page.locator('#copy')).toBeVisible();
     expect(hits).toHaveLength(1);
     expect(hits[0].method()).toBe('POST');
@@ -132,16 +138,16 @@ test.describe('paulgraham', () => {
   test('a refused rewrite shows the server\'s reason and the next one works', async ({ page }) => {
     let refuse = true;
     const hits = await answer(page, '**/api/rewrite', () =>
-      refuse ? text('Slow down a moment, then try again.', 429) : rewritten);
+      refuse ? text(REPLIES.rewrite.rateLimited, 429) : rewritten);
     await page.goto('/paulgraham');
     await rewrite(page);
 
-    await expect(page.locator('#err')).toHaveText('Slow down a moment, then try again.');
+    await expect(page.locator('#err')).toHaveText(REPLIES.rewrite.rateLimited);
     await expect(page.locator('#rewrite')).toHaveText(/^Rewrite/);
 
     refuse = false;
     await rewrite(page);
-    await expect(page.locator('#output')).toHaveText('Startups win big.');
+    await expect(page.locator('#output')).toHaveText(rewrittenText);
     await expect(page.locator('#err')).toHaveText('');
     expect(hits).toHaveLength(2);
   });
@@ -154,8 +160,10 @@ test.describe('creditcards', () => {
 
   test('live stats replace the baked numbers', async ({ page }) => {
     const hits = await answer(page, '**/api/creditcards-stats',
-      json({ floorEth: 0.0123, floorUsd: 37, supply: 80000, owners: 11111, updatedAt: '2026-12-01T00:00:00Z' }));
+      json({ ...REPLIES.creditcardsStats.reply, updatedAt: '2026-12-01T00:00:00Z' }));
     await page.goto('/creditcards');
+
+    // The page's formatting of the shared reply (0.0123, 37, 80000, 11111).
 
     await expect(stat(page, 'floorEth')).toHaveText('0.0123');
     await expect(stat(page, 'floorUsd')).toHaveText('37');
@@ -165,7 +173,8 @@ test.describe('creditcards', () => {
   });
 
   test('a stats outage leaves the baked numbers in place', async ({ page }) => {
-    const hits = await answer(page, '**/api/creditcards-stats', json({ error: 'Stats unavailable.' }, 502));
+    const hits = await answer(page, '**/api/creditcards-stats',
+      json(REPLIES.creditcardsStats.outage.body, REPLIES.creditcardsStats.outage.status));
     await page.goto('/creditcards');
     await expect.poll(() => hits.length).toBe(1);
 
@@ -290,15 +299,16 @@ test.describe('copy counter', () => {
   const copyBtn = (page) => page.locator('button[data-copy-slug="deslop"]');
 
   test('the live count loads, and a copy bumps it', async ({ page }) => {
-    const reads = await answer(page, '**/api/copy-count?slug=deslop', json({ count: 42 }));
+    const n = REPLIES.copyCount.count;
+    const reads = await answer(page, '**/api/copy-count?slug=deslop', json({ count: n }));
     const writes = await answer(page, (url) => url.pathname === '/api/copy-count' && !url.search,
-      (req) => (req.method() === 'POST' ? json({ count: 43 }) : json({}, 405)));
+      (req) => (req.method() === 'POST' ? json({ count: n + 1 }) : json({}, 405)));
     await page.goto('/prompts/deslop');
 
-    await expect(count(page)).toHaveText('Copied 42 times');
+    await expect(count(page)).toHaveText(`Copied ${n} times`);
     await copyBtn(page).click();
     await expect(copyBtn(page)).toHaveText('Copied');
-    await expect(count(page)).toHaveText('Copied 43 times');
+    await expect(count(page)).toHaveText(`Copied ${n + 1} times`);
     expect(reads).toHaveLength(1);
     expect(writes).toHaveLength(1);
     expect(writes[0].postDataJSON()).toEqual({ slug: 'deslop' });
@@ -306,7 +316,8 @@ test.describe('copy counter', () => {
   });
 
   test('a counter outage keeps the baked number and copying still works', async ({ page }) => {
-    const reads = await answer(page, '**/api/copy-count?slug=deslop', json({ error: 'Copy count unavailable.' }, 502));
+    const reads = await answer(page, '**/api/copy-count?slug=deslop',
+      json(REPLIES.copyCount.outage.body, REPLIES.copyCount.outage.status));
     const writes = await answer(page, (url) => url.pathname === '/api/copy-count' && !url.search,
       text('Slow down a moment, then try again.', 429));
     await page.goto('/prompts/deslop');

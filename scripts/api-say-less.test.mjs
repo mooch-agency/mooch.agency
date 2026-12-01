@@ -8,6 +8,7 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeReq, fakeRes, nextIp, forbidNetwork, fakeFetch, sseResponse } from './api-fakes.mjs';
+import { sayLess as REPLY } from './api-replies.mjs';
 
 forbidNetwork();
 
@@ -31,8 +32,13 @@ const STOP = `data: ${JSON.stringify({ type: 'message_stop' })}\n\n`;
 const armStream = (...words) => sseResponse([...words.map(delta), STOP]);
 
 // The two arms run concurrently; answer each by its system prompt so the
-// test does not depend on which fetch starts first.
-function twoArms({ plain = armStream('A long ', 'plain answer.'), terse = armStream('Short.') } = {}) {
+// test does not depend on which fetch starts first. By default each arm
+// streams its shared deltas (scripts/api-replies.mjs, which the smoke tests
+// serve to the page).
+function twoArms({
+  plain = armStream(...REPLY.deltas.default),
+  terse = armStream(...REPLY.deltas.sayless),
+} = {}) {
   return fakeFetch(
     (url, init) => (JSON.parse(init.body).system ? terse : plain),
     (url, init) => (JSON.parse(init.body).system ? terse : plain),
@@ -62,24 +68,25 @@ const events = (res) =>
 test('a valid ask streams both arms and closes each with its word count', async () => {
   const up = twoArms();
   deps.fetch = up.impl;
-  const res = await call(ask('Why is the sky blue?', { headers: { referer: 'https://mooch.agency/say-less' } }));
+  const res = await call(ask(REPLY.question, { headers: { referer: 'https://mooch.agency/say-less' } }));
 
   assert.equal(res.statusCode, 200);
   assert.match(res.headers['content-type'], /^text\/event-stream/);
   assert.equal(res.ended, true);
 
+  // Each arm's events, in order, are exactly the shared ones: its deltas,
+  // then done with its word count.
   const evts = events(res);
-  const text = (arm) => evts.filter((e) => e.arm === arm && e.delta).map((e) => e.delta).join('');
-  assert.equal(text('default'), 'A long plain answer.');
-  assert.equal(text('sayless'), 'Short.');
-  assert.deepEqual(evts.find((e) => e.arm === 'default' && e.done), { arm: 'default', done: true, words: 4 });
-  assert.deepEqual(evts.find((e) => e.arm === 'sayless' && e.done), { arm: 'sayless', done: true, words: 1 });
+  for (const arm of ['default', 'sayless']) {
+    assert.deepEqual(evts.filter((e) => e.arm === arm), REPLY.events.filter((e) => e.arm === arm), arm);
+  }
+  assert.equal(evts.length, REPLY.events.length);
 
   // Two upstream calls to Anthropic: one plain, one with the Say Less style.
   assert.equal(up.calls.length, 2);
   for (const c of up.calls) {
     assert.equal(c.url, 'https://api.anthropic.com/v1/messages');
-    assert.deepEqual(JSON.parse(c.init.body).messages, [{ role: 'user', content: 'Why is the sky blue?' }]);
+    assert.deepEqual(JSON.parse(c.init.body).messages, [{ role: 'user', content: REPLY.question }]);
   }
   assert.equal(up.calls.filter((c) => JSON.parse(c.init.body).system).length, 1);
 });

@@ -8,6 +8,7 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeReq, fakeRes, nextIp, forbidNetwork, fakeFetch, sseResponse } from './api-fakes.mjs';
+import { rewrite as REPLY } from './api-replies.mjs';
 
 forbidNetwork();
 
@@ -24,11 +25,15 @@ afterEach(() => {
   delete process.env.REWRITER_DISABLED;
 });
 
-// OpenAI chat-completions stream: two deltas, a stop, then [DONE].
+// OpenAI chat-completions stream of the shared deltas (scripts/api-replies.mjs,
+// which the smoke tests serve to the page): the last carries the stop, then
+// [DONE].
 const openaiChunk = (content, finish = null) =>
   `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: finish }] })}\n\n`;
-const happyStream = () =>
-  sseResponse([openaiChunk('Startups '), openaiChunk('win.', 'stop'), 'data: [DONE]\n\n']);
+const happyStream = () => sseResponse([
+  ...REPLY.deltas.map((d, i) => openaiChunk(d, i === REPLY.deltas.length - 1 ? 'stop' : null)),
+  'data: [DONE]\n\n',
+]);
 
 // Upstream that must never be reached: records the call and fails loudly.
 let upstreamCalls;
@@ -56,10 +61,7 @@ test('a valid request streams the model deltas, then done', async () => {
 
   assert.equal(res.statusCode, 200);
   assert.match(res.headers['content-type'], /^text\/event-stream/);
-  assert.equal(
-    res.text(),
-    'data: "Startups "\n\ndata: "win."\n\nevent: done\ndata: end\n\n',
-  );
+  assert.equal(res.text(), REPLY.stream);
   assert.equal(res.ended, true);
 
   // One upstream call, to OpenAI, with the trimmed text and the system prompt.
@@ -157,6 +159,7 @@ test('the per-IP cap: 8 rewrites a minute, the 9th is 429 with no upstream call'
   deps.fetch = async () => { upstreamCalls++; throw new Error('no'); };
   const capped = await call(post({ text: 'hi' }, { ip }));
   assert.equal(capped.statusCode, 429);
+  assert.equal(capped.body, REPLY.rateLimited);
   assert.equal(upstreamCalls, 0);
 
   // Another caller is unaffected.

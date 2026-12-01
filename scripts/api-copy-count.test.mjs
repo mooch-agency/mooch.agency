@@ -9,6 +9,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeReq, fakeRes, nextIp, forbidNetwork } from './api-fakes.mjs';
 import { timeoutError } from '../api/_notion.js';
+import { copyCount as REPLY } from './api-replies.mjs';
 
 forbidNetwork();
 
@@ -27,12 +28,15 @@ afterEach(() => {
 const DESLOP_PAGE = '3cb804529ed08134986cdeb19a30f57a';
 const SITE = { origin: 'https://mooch.agency' };
 
-// A Notion fake holding one count per page id, recording every call.
+// A Notion fake holding one count per page id, recording every call. The
+// starting count is the shared one the smoke tests serve to the page
+// (scripts/api-replies.mjs).
+const START = REPLY.count;
 let notionCalls;
 let store;
 beforeEach(() => {
   notionCalls = [];
-  store = { [DESLOP_PAGE]: 41 };
+  store = { [DESLOP_PAGE]: START };
   deps.notion = async (path, method, body) => {
     notionCalls.push({ path, method, body });
     const id = path.replace('pages/', '');
@@ -51,22 +55,23 @@ async function call(req) {
 }
 
 test('GET returns the live count, uncached', async () => {
-  const res = await call(read('deslop'));
+  assert.equal(REPLY.slug, 'deslop'); // the page DESLOP_PAGE holds
+  const res = await call(read(REPLY.slug));
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(JSON.parse(res.body), { count: 41 });
+  assert.deepEqual(JSON.parse(res.body), { count: START });
   assert.equal(res.headers['cache-control'], 'no-store');
   assert.deepEqual(notionCalls.map((c) => c.method), ['GET']);
 });
 
 test('POST reads, adds one and writes it back', async () => {
-  const res = await call(copy('deslop'));
+  const res = await call(copy(REPLY.slug));
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(JSON.parse(res.body), { count: 42 });
+  assert.deepEqual(JSON.parse(res.body), { count: START + 1 });
   assert.deepEqual(notionCalls.map((c) => `${c.method} ${c.path}`), [
     `GET pages/${DESLOP_PAGE}`,
     `PATCH pages/${DESLOP_PAGE}`,
   ]);
-  assert.deepEqual(notionCalls[1].body, { properties: { Count: { number: 42 } } });
+  assert.deepEqual(notionCalls[1].body, { properties: { Count: { number: START + 1 } } });
 });
 
 test('wrong method: 405, Notion untouched', async () => {
@@ -150,7 +155,7 @@ test('the POST cap: 5 copies a minute per caller, the 6th is 429 and writes noth
   const capped = await call(copy('deslop', { ip }));
   assert.equal(capped.statusCode, 429);
   assert.equal(notionCalls.length, 0);
-  assert.equal(store[DESLOP_PAGE], 46);
+  assert.equal(store[DESLOP_PAGE], START + 5);
 
   // Reads have their own, looser cap: the same caller can still read.
   assert.equal((await call(read('deslop', { ip }))).statusCode, 200);
@@ -175,8 +180,8 @@ test('a Notion timeout answers 504, a refusal 502, both as JSON', async () => {
 
     deps.notion = async () => { throw new Error('Notion 500'); };
     const down = await call(read('deslop'));
-    assert.equal(down.statusCode, 502);
-    assert.deepEqual(JSON.parse(down.body), { error: 'Copy count unavailable.' });
+    assert.equal(down.statusCode, REPLY.outage.status);
+    assert.deepEqual(JSON.parse(down.body), REPLY.outage.body);
   } finally {
     console.error = errors;
   }

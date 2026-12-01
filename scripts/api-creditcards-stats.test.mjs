@@ -8,6 +8,7 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeReq, fakeRes, nextIp, forbidNetwork, fakeFetch, jsonResponse } from './api-fakes.mjs';
+import { creditcardsStats as REPLY } from './api-replies.mjs';
 
 forbidNetwork();
 
@@ -23,9 +24,10 @@ afterEach(() => {
   delete process.env.OPENSEA_API_KEY;
 });
 
-// The two OpenSea replies the endpoint reads, trimmed to the fields it uses.
-const COLLECTION = { total_supply: 1000, pricing_currencies: { listing_currency: { usd_price: '3000.5' } } };
-const STATS = { total: { floor_price: 0.25, num_owners: 420 } };
+// The two OpenSea replies the endpoint reads, trimmed to the fields it uses,
+// shared with the smoke tests through scripts/api-replies.mjs.
+const COLLECTION = REPLY.collection;
+const STATS = REPLY.stats;
 
 // Answers by path, so the test does not depend on which of the two parallel
 // calls starts first.
@@ -58,12 +60,10 @@ test('a valid request returns the stats and lets the edge cache them', async () 
   assert.equal(res.statusCode, 200);
   assert.match(res.headers['content-type'], /^application\/json/);
   assert.match(res.headers['cache-control'], /s-maxage=1800/);
-  const body = JSON.parse(res.body);
-  assert.equal(body.floorEth, 0.25);
-  assert.equal(body.floorUsd, 750); // 0.25 x 3000.5, rounded
-  assert.equal(body.supply, 1000);
-  assert.equal(body.owners, 420);
-  assert.ok(!Number.isNaN(Date.parse(body.updatedAt)));
+  // Exactly the shared reply (which the smoke tests serve), plus the time.
+  const { updatedAt, ...body } = JSON.parse(res.body);
+  assert.deepEqual(body, REPLY.reply);
+  assert.ok(!Number.isNaN(Date.parse(updatedAt)));
 
   assert.deepEqual(up.calls.map((c) => c.url).sort(), [
     'https://api.opensea.io/api/v2/collections/credits',
@@ -152,9 +152,9 @@ test('an OpenSea outage answers 502 with no-store, never a cached failure', asyn
     for (const [name, replies] of Object.entries(cases)) {
       deps.fetch = opensea(replies).impl;
       const res = await call(get());
-      assert.equal(res.statusCode, 502, name);
+      assert.equal(res.statusCode, REPLY.outage.status, name);
       assert.equal(res.headers['cache-control'], 'no-store', name);
-      assert.deepEqual(JSON.parse(res.body), { error: 'Stats unavailable.' }, name);
+      assert.deepEqual(JSON.parse(res.body), REPLY.outage.body, name);
     }
   } finally {
     console.error = errors;
@@ -180,6 +180,6 @@ test('a null, empty, zero or negative USD price gives floorUsd null, never $0', 
     assert.equal(res.statusCode, 200, JSON.stringify(usd_price));
     const body = JSON.parse(res.body);
     assert.equal(body.floorUsd, null, JSON.stringify(usd_price));
-    assert.equal(body.floorEth, 0.25);
+    assert.equal(body.floorEth, REPLY.reply.floorEth);
   }
 });
