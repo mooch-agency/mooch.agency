@@ -122,7 +122,7 @@ function domainOrGlobalLimited(domain) {
 // The local part only. No @, no spaces, no routing tricks, and short enough that
 // nothing downstream has to think about length.
 function localPartOk(s) {
-  return typeof s === "string" && /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.\-]{1,64}$/.test(s) && !s.startsWith(".") && !s.endsWith(".");
+  return typeof s === "string" && /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}$/.test(s) && !s.startsWith(".") && !s.endsWith(".");
 }
 
 // Same shape and rules as api/audit.js's clientKey.
