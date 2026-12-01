@@ -63,6 +63,14 @@ const ADMIT = {
   },
 };
 
+// Test seam, same pattern as api/deslop.js: production uses exactly this, and
+// scripts/api-rewrite.test.mjs swaps it to fake the model with no network.
+// A wrapper rather than the bare global so fetch is looked up per call, as
+// it always was.
+const deps = {
+  fetch: (url, init) => fetch(url, init),
+};
+
 module.exports = async function handler(req, res) {
   const admit = guard(req, res, ADMIT);
   if (!admit) return;
@@ -127,6 +135,7 @@ module.exports = async function handler(req, res) {
       try { res.write(`data: ${JSON.stringify(tok)}\n\n`); } catch {}
     },
     ...(claude ? pickers.claude : pickers.openaiChat),
+    fetchImpl: deps.fetch,
   });
   guard.settle();
 
@@ -156,3 +165,5 @@ module.exports = async function handler(req, res) {
   res.write("event: done\ndata: end\n\n");
   res.end();
 };
+
+module.exports.deps = deps;

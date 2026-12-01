@@ -46,10 +46,18 @@ const ADMIT = {
   },
 };
 
+// Test seam, same pattern as api/deslop.js: production uses exactly this, and
+// scripts/api-creditcards-stats.test.mjs swaps it to fake OpenSea with no
+// network. A wrapper rather than the bare global so fetch is looked up per
+// call, as it always was.
+const deps = {
+  fetch: (url, init) => fetch(url, init),
+};
+
 async function opensea(path) {
   const headers = { accept: "application/json" };
   if (process.env.OPENSEA_API_KEY) headers["x-api-key"] = process.env.OPENSEA_API_KEY;
-  const res = await fetch(`https://api.opensea.io/api/v2/${path}`, {
+  const res = await deps.fetch(`https://api.opensea.io/api/v2/${path}`, {
     headers,
     signal: AbortSignal.timeout(5000),
   });
@@ -104,3 +112,5 @@ module.exports = async function handler(req, res) {
     return res.end(JSON.stringify({ error: "Stats unavailable." }));
   }
 };
+
+module.exports.deps = deps;
