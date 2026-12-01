@@ -4,7 +4,7 @@ name: CI
 # manually-run pre-launch-website-check skill with checks every PR must pass.
 #
 # Jobs:
-#   fast         HTML validation + internal/sitemap link check + scripts/check-site.mjs
+#   fast         lint + HTML validation + internal/sitemap link check + scripts/check-site.mjs + unit tests
 #   security     secret scanning (gitleaks CLI) + pnpm audit   (runs in parallel with fast)
 #   audit-tests  audit/ unit tests                             (runs in parallel with fast)
 #   a11y-perf    axe-core + Lighthouse CI budgets              (runs after fast)
@@ -49,6 +49,13 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+
+      # 0. ESLint on the hand-written JS (api/, middleware, page scripts,
+      #    scripts/, audit/). Seconds, and the cheapest net for an undefined
+      #    or shadowed name: a shadowed import took /api/rewrite down for
+      #    three weeks in Nov 2026 with every other check green.
+      - name: Lint
+        run: pnpm lint
 
       # 1. Valid HTML across the shipped site (non-shipped pages are skipped via
       #    .htmlvalidateignore, which mirrors check-site.mjs's exclusion list).
