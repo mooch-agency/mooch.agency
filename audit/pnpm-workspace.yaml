@@ -1,0 +1,10 @@
+# audit/ is its own pnpm project (own package.json and lockfile), not part
+# of the site's. This file has to exist: without it, pnpm run in audit/
+# walks up, finds the root pnpm-workspace.yaml, and installs the site's
+# dependencies instead of these (CI's audit-tests job runs `pnpm install`
+# here). It also carries the same 14-day supply-chain hold as the root; see
+# ../pnpm-workspace.yaml for why, and for how to exempt an urgent fix.
+# `packages` lists only this directory, for pnpm 9 (see the root file).
+packages:
+  - '.'
+minimumReleaseAge: 20160
