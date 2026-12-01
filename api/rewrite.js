@@ -116,19 +116,23 @@ module.exports = async function handler(req, res) {
   };
 
   // Abort the upstream call the moment the client goes away: without this a
-  // closed tab still billed a full completion that nobody read.
-  const guard = clientAbort(res);
+  // closed tab still billed a full completion that nobody read. Not named
+  // `guard`: a local const of that name shadows the admission guard()
+  // imported above, and the call on the handler's first line then throws
+  // in the temporal dead zone (every request 500'd from 8 Nov 2026 until
+  // this fix).
+  const abort = clientAbort(res);
   const result = await pumpSSE({
     url,
     headers,
     body,
-    signal: guard.signal,
+    signal: abort.signal,
     onToken: (tok) => {
       try { res.write(`data: ${JSON.stringify(tok)}\n\n`); } catch {}
     },
     ...(claude ? pickers.claude : pickers.openaiChat),
   });
-  guard.settle();
+  abort.settle();
 
   switch (result.outcome) {
     case "aborted":
