@@ -8,7 +8,8 @@ name: CI
 #   security     secret scanning (gitleaks CLI) + pnpm audit   (runs in parallel with fast)
 #   audit-tests  audit/ unit tests                             (runs in parallel with fast)
 #   a11y-perf    axe-core + Lighthouse CI budgets              (runs after fast)
-#   ci-required  umbrella check that gates on all four         (make THIS the required check)
+#   smoke        Playwright smoke tests of the tool pages      (parallel; skips when no page can change)
+#   ci-required  umbrella check that gates on all five         (make THIS the required check)
 #
 # Note: audit-batch.yml is a separate, unrelated pipeline — do not fold this into it.
 
@@ -288,8 +289,81 @@ jobs:
           pnpm dlx @lhci/cli@0.14.x autorun $urlflags
 
   # ---------------------------------------------------------------------------
+  # smoke: browser smoke tests for the pages that call an endpoint (e2e/):
+  # say-less, paulgraham, creditcards, axbeat, the homepage audit band and the
+  # copy counter. Every /api/ reply is faked, so nothing here touches a
+  # function, a model or Notion. Parallel with fast; desktop Chrome only.
+  #
+  # Gated in-job like a11y-perf, but decided BEFORE install so a PR that
+  # cannot change what these pages run costs only a checkout. "Can change"
+  # means: a page the spec covers, any root script or stylesheet the pages
+  # load, the spec or its config, the dependencies, or this workflow.
+  # Deletions count too (no --diff-filter=d, unlike a11y-perf): deleting
+  # state.js is exactly the change that breaks a page. Skipped steps leave
+  # the job green, which ci-required counts as a pass.
+  # ---------------------------------------------------------------------------
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # needed to diff against the PR base
+
+      # Untrusted input (base_ref, PR filenames) is passed via env or kept
+      # in a quoted variable; filenames are only printed, never run.
+      - name: Decide whether this PR can change a tool page
+        id: changed
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF" || true
+          # Fail closed: with no base to diff against, run rather than skip.
+          if ! git rev-parse --verify --quiet "origin/$BASE_REF" >/dev/null; then
+            echo "base origin/$BASE_REF not found; running"
+            files="(unknown)"
+          else
+            # :(glob) keeps * from crossing /, so api/ and scripts/ stay out.
+            files=$(git diff --name-only "origin/$BASE_REF"...HEAD -- \
+              index.html say-less.html paulgraham.html creditcards.html axbeat.html 'prompts/*.html' \
+              ':(glob)*.js' ':(glob)*.css' \
+              e2e playwright.config.mjs package.json pnpm-lock.yaml .github/workflows/ci.yml)
+          fi
+          if [ -n "$files" ]; then run=true; else run=false; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "run=$run"
+          printf '%s\n' "$files" | sed '/^$/d; s/^/changed: /'
+
+      - uses: pnpm/action-setup@v4
+        if: steps.changed.outputs.run == 'true'
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        if: steps.changed.outputs.run == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: steps.changed.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # channel: 'chrome' in playwright.config.mjs uses the runner's
+      # preinstalled Google Chrome, so there is no browser download step.
+      - name: Browser smoke tests
+        if: steps.changed.outputs.run == 'true'
+        run: pnpm smoke
+
+      - name: Upload the Playwright report
+        if: failure() && steps.changed.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
   # ci-required — single umbrella status check. Make THIS the one required check
-  # in branch protection instead of fast/security/audit-tests/a11y-perf individually. It runs
+  # in branch protection instead of fast/security/audit-tests/a11y-perf/smoke individually. It runs
   # regardless of the others' outcome (if: always()) and fails if any of them
   # failed or was cancelled; jobs that were SKIPPED (e.g. a11y-perf when fast
   # failed) don't fail it on their own — fast's failure already does. This makes
@@ -298,19 +372,20 @@ jobs:
   # every PR.
   # ---------------------------------------------------------------------------
   ci-required:
-    needs: [fast, security, audit-tests, a11y-perf]
+    needs: [fast, security, audit-tests, a11y-perf, smoke]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Require fast, security, audit-tests and a11y-perf to have passed
+      - name: Require fast, security, audit-tests, a11y-perf and smoke to have passed
         env:
           FAST: ${{ needs.fast.result }}
           SECURITY: ${{ needs.security.result }}
           AUDIT_TESTS: ${{ needs.audit-tests.result }}
           A11Y_PERF: ${{ needs.a11y-perf.result }}
+          SMOKE: ${{ needs.smoke.result }}
         run: |
-          echo "fast=$FAST security=$SECURITY audit-tests=$AUDIT_TESTS a11y-perf=$A11Y_PERF"
-          for r in "$FAST" "$SECURITY" "$AUDIT_TESTS" "$A11Y_PERF"; do
+          echo "fast=$FAST security=$SECURITY audit-tests=$AUDIT_TESTS a11y-perf=$A11Y_PERF smoke=$SMOKE"
+          for r in "$FAST" "$SECURITY" "$AUDIT_TESTS" "$A11Y_PERF" "$SMOKE"; do
             if [ "$r" = "failure" ] || [ "$r" = "cancelled" ]; then
               echo "::error::A required job did not pass (result: $r)"
               exit 1

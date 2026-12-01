@@ -15,6 +15,7 @@
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
     "skills:build": "node scripts/agent-skills.mjs",
     "skills:sync": "node scripts/agent-skills.mjs --sync",
+    "smoke": "playwright test",
     "test": "node --test scripts/*.test.mjs",
     "typecheck": "tsc -p tsconfig.json"
   },
@@ -27,6 +28,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
     "@types/node": "22.20.5",
     "cheerio": "^1.2.0",
     "eslint": "10.15.0",

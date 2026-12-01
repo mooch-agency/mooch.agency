@@ -1,0 +1,324 @@
+// Browser smoke tests for the pages that call an endpoint: does the page's
+// own script still send the request, render the reply, and recover from a
+// refusal? The HTML validator and axe never run a page's script, so a broken
+// handler or a renamed element ships green without these.
+//
+// No network and no functions: the static site is served as files (as
+// Vercel serves it, clean URLs), every request leaving localhost is
+// aborted, and each /api/ call is answered by the test that expects it,
+// with the reply shape read from the endpoint's own code. Every happy path
+// asserts its route was hit, so a page that silently stopped calling the
+// API cannot pass.
+
+import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+test.beforeEach(async ({ context }) => {
+  // Fonts, analytics and anything else off-site: never fetched.
+  await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
+  // An /api/ call no test answered fails like a dead network. Page routes
+  // registered by a test take precedence over these context routes.
+  await context.route('**/api/**', (route) => route.abort('failed'));
+});
+
+// Counts the requests a route answers, so a test can prove the page called.
+// Awaited before navigation, so the route is in place when the page asks.
+async function answer(page, pattern, reply) {
+  const hits = [];
+  await page.route(pattern, async (route) => {
+    hits.push(route.request());
+    const r = typeof reply === 'function' ? reply(route.request(), hits.length) : reply;
+    await route.fulfill(r);
+  });
+  return hits;
+}
+
+const json = (obj, status = 200) => ({
+  status,
+  contentType: 'application/json',
+  body: JSON.stringify(obj),
+});
+const sse = (events) => ({
+  status: 200,
+  contentType: 'text/event-stream; charset=utf-8',
+  body: events.join(''),
+});
+const text = (body, status) => ({ status, contentType: 'text/plain', body });
+
+// The baked number a page ships with, read from the file on disk, so a
+// failure test can say "unchanged" without hard-coding today's bake.
+function baked(file, re) {
+  const m = fs.readFileSync(path.join(root, file), 'utf8').match(re);
+  if (!m) throw new Error(`no baked value for ${re} in ${file}`);
+  return m[1];
+}
+
+// --- /say-less: two arms over one EventSource (api/say-less.js) --------------
+
+test.describe('say-less', () => {
+  test.beforeEach(async ({ page }) => {
+    // The adoption dialog opens on a second ask; keep it out of the way.
+    await page.addInitScript(() => localStorage.setItem('sayless_intercept_done', '1'));
+  });
+
+  const answered = sse([
+    'data: {"arm":"default","delta":"A long plain answer, padded out."}\n\n',
+    'data: {"arm":"sayless","delta":"Short."}\n\n',
+    'data: {"arm":"default","done":true,"words":6}\n\n',
+    'data: {"arm":"sayless","done":true,"words":1}\n\n',
+  ]);
+
+  async function ask(page, q) {
+    await page.locator('#q').fill(q);
+    await page.locator('#go').click();
+  }
+
+  test('an ask streams both answers and states the saving', async ({ page }) => {
+    const hits = await answer(page, '**/api/say-less?*', answered);
+    await page.goto('/say-less');
+    await ask(page, 'Why is the sky blue?');
+
+    await expect(page.locator('#b')).toContainText('Short.');
+    await expect(page.locator('#a')).toContainText('A long plain answer');
+    await expect(page.locator('#deltaNote')).toHaveText('83% shorter with Say Less.');
+    expect(hits).toHaveLength(1);
+    expect(new URL(hits[0].url()).searchParams.get('q')).toBe('Why is the sky blue?');
+  });
+
+  test('a refused ask shows the page\'s own error and the next ask works', async ({ page }) => {
+    let refuse = true;
+    const hits = await answer(page, '**/api/say-less?*', () =>
+      refuse ? text('Slow down a moment, then try again.', 429) : answered);
+    await page.goto('/say-less');
+    await ask(page, 'Why is the sky blue?');
+
+    await expect(page.locator('#deltaNote')).toHaveText(
+      'The stream dropped, or the demo hit its rate limit. Try again shortly.');
+    await expect(page.locator('#go')).toHaveAttribute('aria-label', 'Ask');
+
+    refuse = false;
+    await ask(page, 'And the sea?');
+    await expect(page.locator('#deltaNote')).toHaveText('83% shorter with Say Less.');
+    expect(hits.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+// --- /paulgraham: one SSE stream over fetch (api/rewrite.js) -----------------
+
+test.describe('paulgraham', () => {
+  const rewritten = sse(['data: "Startups "\n\n', 'data: "win big."\n\n', 'event: done\ndata: end\n\n']);
+
+  async function rewrite(page) {
+    await page.locator('#input').fill('It is frequently asserted that one should start small.');
+    await page.locator('#rewrite').click();
+  }
+
+  test('a rewrite streams into the output and offers Copy', async ({ page }) => {
+    const hits = await answer(page, '**/api/rewrite', rewritten);
+    await page.goto('/paulgraham');
+    await rewrite(page);
+
+    await expect(page.locator('#output')).toHaveText('Startups win big.');
+    await expect(page.locator('#copy')).toBeVisible();
+    expect(hits).toHaveLength(1);
+    expect(hits[0].method()).toBe('POST');
+    expect(hits[0].postDataJSON()).toEqual({ text: 'It is frequently asserted that one should start small.' });
+  });
+
+  test('a refused rewrite shows the server\'s reason and the next one works', async ({ page }) => {
+    let refuse = true;
+    const hits = await answer(page, '**/api/rewrite', () =>
+      refuse ? text('Slow down a moment, then try again.', 429) : rewritten);
+    await page.goto('/paulgraham');
+    await rewrite(page);
+
+    await expect(page.locator('#err')).toHaveText('Slow down a moment, then try again.');
+    await expect(page.locator('#rewrite')).toHaveText(/^Rewrite/);
+
+    refuse = false;
+    await rewrite(page);
+    await expect(page.locator('#output')).toHaveText('Startups win big.');
+    await expect(page.locator('#err')).toHaveText('');
+    expect(hits).toHaveLength(2);
+  });
+});
+
+// --- /creditcards: live stats nudge the baked ones (api/creditcards-stats.js)
+
+test.describe('creditcards', () => {
+  const stat = (page, key) => page.locator(`[data-stat="${key}"]`);
+
+  test('live stats replace the baked numbers', async ({ page }) => {
+    const hits = await answer(page, '**/api/creditcards-stats',
+      json({ floorEth: 0.0123, floorUsd: 37, supply: 80000, owners: 11111, updatedAt: '2026-12-01T00:00:00Z' }));
+    await page.goto('/creditcards');
+
+    await expect(stat(page, 'floorEth')).toHaveText('0.0123');
+    await expect(stat(page, 'floorUsd')).toHaveText('37');
+    await expect(stat(page, 'supply')).toHaveText('80,000');
+    await expect(stat(page, 'owners')).toHaveText('11,111');
+    expect(hits).toHaveLength(1);
+  });
+
+  test('a stats outage leaves the baked numbers in place', async ({ page }) => {
+    const hits = await answer(page, '**/api/creditcards-stats', json({ error: 'Stats unavailable.' }, 502));
+    await page.goto('/creditcards');
+    await expect.poll(() => hits.length).toBe(1);
+
+    for (const key of ['floorEth', 'floorUsd', 'supply', 'owners']) {
+      await expect(stat(page, key)).toHaveText(
+        baked('creditcards.html', new RegExp(`data-stat="${key}">([^<]+)<`)));
+    }
+  });
+});
+
+// --- /axbeat: a row's report form (api/axbeat-lead.js) ------------------------
+
+test.describe('axbeat', () => {
+  // /axbeat#base opens Base's row on load (openFromHash), which builds its form.
+  const form = (page) => page.locator('form.mail[data-chain="Base"]');
+
+  async function request(page, email) {
+    await form(page).locator('input').fill(email);
+    await form(page).locator('button').click();
+  }
+
+  test('a report request is sent and the form becomes the confirmation', async ({ page }) => {
+    const hits = await answer(page, '**/api/axbeat-lead', json({ ok: true, leadId: 'lead-1' }));
+    await page.goto('/axbeat#base');
+    await request(page, 'dev@base.org');
+
+    await expect(page.locator('.rowcta')).toContainText('On its way to dev@base.org.');
+    await expect(form(page)).toHaveAttribute('data-state', 'sent');
+    expect(hits).toHaveLength(1);
+    const sent = hits[0].postDataJSON();
+    expect(sent.email).toBe('dev@base.org');
+    expect(sent.idempotency_key).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  test('a store failure offers the ready-written email and a retry works', async ({ page }) => {
+    let fail = true;
+    const hits = await answer(page, '**/api/axbeat-lead', () =>
+      fail ? json({ ok: false, error: 'store' }, 500) : json({ ok: true, leadId: 'lead-2' }));
+    await page.goto('/axbeat#base');
+    await request(page, 'dev@base.org');
+
+    const said = form(page).locator('[data-role=said]');
+    await expect(said).toContainText('That didn’t send on our end.');
+    await expect(said.locator('a.form-fallback')).toHaveAttribute('href', /^mailto:hey@mooch\.agency\?/);
+    await expect(form(page).locator('input')).toBeEnabled();
+    await expect(form(page).locator('button')).toBeEnabled();
+
+    fail = false;
+    await form(page).locator('button').click();
+    await expect(page.locator('.rowcta')).toContainText('On its way to dev@base.org.');
+    // Same fill, so the retry carries the same idempotency key.
+    expect(hits).toHaveLength(2);
+    expect(hits[1].postDataJSON().idempotency_key).toBe(hits[0].postDataJSON().idempotency_key);
+  });
+
+  test('a 429 holds the form shut for the cooldown, then reopens it', async ({ page }) => {
+    await page.clock.install();
+    const hits = await answer(page, '**/api/axbeat-lead', json({ ok: false, error: 'rate' }, 429));
+    await page.goto('/axbeat#base');
+    await request(page, 'dev@base.org');
+
+    await expect(form(page).locator('[data-role=said]')).toHaveText(
+      'That’s a few too many at once. Try again in a minute.');
+    await expect(form(page).locator('button')).toBeDisabled();
+    await page.clock.fastForward('01:01');
+    await expect(form(page).locator('button')).toBeEnabled();
+    expect(hits).toHaveLength(1);
+  });
+});
+
+// --- / (homepage): the free audit band (api/audit.js) --------------------------
+
+test.describe('homepage audit', () => {
+  const band = (page) => page.locator('#audit');
+
+  async function submit(page, url, email) {
+    await band(page).locator('input[name="url"]').fill(url);
+    await band(page).locator('.audit-submit').click();
+    await expect(band(page)).toHaveAttribute('data-step', 'email');
+    await band(page).locator('input[name="email"]').fill(email);
+    await band(page).locator('.audit-submit').click();
+  }
+
+  test('an audit request is sent and the band confirms it', async ({ page }) => {
+    const hits = await answer(page, '**/api/audit', json({ ok: true, auditId: 'a-1' }));
+    await page.goto('/');
+    await submit(page, 'acme.com', 'jane@acme.co');
+
+    await expect(band(page).locator('.audit-sent')).toBeVisible();
+    await expect(band(page).locator('.audit-sent-email')).toHaveText('jane@acme.co');
+    expect(hits).toHaveLength(1);
+    const sent = hits[0].postDataJSON();
+    expect(sent).toMatchObject({ url: 'acme.com', email: 'jane@acme.co' });
+    expect(sent.idempotency_key).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  test('a store failure offers the ready-written email and a retry works', async ({ page }) => {
+    let fail = true;
+    const hits = await answer(page, '**/api/audit', () =>
+      fail ? json({ ok: false, error: 'store' }, 500) : json({ ok: true, auditId: 'a-2' }));
+    await page.goto('/');
+    await submit(page, 'acme.com', 'jane@acme.co');
+
+    const msg = band(page).locator('.audit-msg');
+    await expect(msg).toContainText('Something went wrong on our end.');
+    await expect(msg.locator('a.form-fallback')).toHaveAttribute('href', /^mailto:hey@mooch\.agency\?/);
+    await expect(band(page).locator('.audit-submit')).toBeEnabled();
+
+    fail = false;
+    await band(page).locator('.audit-submit').click();
+    await expect(band(page).locator('.audit-sent')).toBeVisible();
+    expect(hits).toHaveLength(2);
+  });
+});
+
+// --- the copy counter on prompt pages (state.js, api/copy-count.js) -----------
+
+test.describe('copy counter', () => {
+  test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+
+  const count = (page) => page.locator('.copy-count[data-copy-slug="deslop"]');
+  const copyBtn = (page) => page.locator('button[data-copy-slug="deslop"]');
+
+  test('the live count loads, and a copy bumps it', async ({ page }) => {
+    const reads = await answer(page, '**/api/copy-count?slug=deslop', json({ count: 42 }));
+    const writes = await answer(page, (url) => url.pathname === '/api/copy-count' && !url.search,
+      (req) => (req.method() === 'POST' ? json({ count: 43 }) : json({}, 405)));
+    await page.goto('/prompts/deslop');
+
+    await expect(count(page)).toHaveText('Copied 42 times');
+    await copyBtn(page).click();
+    await expect(copyBtn(page)).toHaveText('Copied');
+    await expect(count(page)).toHaveText('Copied 43 times');
+    expect(reads).toHaveLength(1);
+    expect(writes).toHaveLength(1);
+    expect(writes[0].postDataJSON()).toEqual({ slug: 'deslop' });
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^You are a writing editor\./);
+  });
+
+  test('a counter outage keeps the baked number and copying still works', async ({ page }) => {
+    const reads = await answer(page, '**/api/copy-count?slug=deslop', json({ error: 'Copy count unavailable.' }, 502));
+    const writes = await answer(page, (url) => url.pathname === '/api/copy-count' && !url.search,
+      text('Slow down a moment, then try again.', 429));
+    await page.goto('/prompts/deslop');
+    await expect.poll(() => reads.length).toBe(1);
+
+    const bakedLabel = baked('prompts/deslop.html', /data-copy-slug="deslop">(Copied [^<]+)</);
+    await expect(count(page)).toHaveText(bakedLabel);
+    await copyBtn(page).click();
+    await expect(copyBtn(page)).toHaveText('Copied');
+    await expect.poll(() => writes.length).toBe(1);
+    await expect(count(page)).toHaveText(bakedLabel);
+    // The button settles back to Copy, ready for another go.
+    await expect(copyBtn(page)).toHaveText('Copy');
+  });
+});
