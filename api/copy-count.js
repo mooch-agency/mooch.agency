@@ -24,7 +24,7 @@
 // api/_notion.js with a real timeout: a timeout answers 504, a refusal 502.
 // COPY_COUNT_KILL=1 pauses the endpoint, same convention as the others.
 
-const { guard, makeLimiter, refererPolicy } = require("./_guard.js");
+const { guard, makeLimiter, refererPolicy, asObject } = require("./_guard.js");
 const { notion, isNotionTimeout } = require("./_notion.js");
 
 const ALLOWED_HOSTS = ["mooch.agency", "localhost", "127.0.0.1"];
@@ -70,17 +70,18 @@ const ADMIT = {
 };
 
 // Same lenient body shape the old inline reader had; kept local because the
-// GET path reads req.query instead.
+// GET path reads req.query instead. Any JSON that is not an object (a null
+// body, say) reads as {}, as in _guard.js's readBody.
 function readBody(req) {
-  if (req.body && typeof req.body === "object") return Promise.resolve(req.body);
+  if (req.body && typeof req.body === "object") return Promise.resolve(asObject(req.body));
   if (typeof req.body === "string") {
-    try { return Promise.resolve(JSON.parse(req.body || "{}")); } catch { return Promise.resolve({}); }
+    try { return Promise.resolve(asObject(JSON.parse(req.body || "{}"))); } catch { return Promise.resolve({}); }
   }
   return new Promise((resolve) => {
     let raw = "";
     req.on("data", (c) => (raw += c));
     req.on("end", () => {
-      try { resolve(JSON.parse(raw || "{}")); } catch { resolve({}); }
+      try { resolve(asObject(JSON.parse(raw || "{}"))); } catch { resolve({}); }
     });
     req.on("error", () => resolve({}));
   });
@@ -103,10 +104,17 @@ const handler = async function handler(req, res) {
   if (!admit) return;
   const method = req.method;
 
-  const slug = method === "GET"
-    ? String((req.query && req.query.slug) || "")
-    : String((await readBody(req)).slug || "");
-  const pageId = PAGES[slug];
+  // A slug is a string or nothing. String() used to turn ["deslop"] into
+  // "deslop" (and throw on some objects), so anything else counts as no
+  // slug: the 404 below, like any page this counter doesn't know.
+  const given = method === "GET"
+    ? req.query && req.query.slug
+    : (await readBody(req)).slug;
+  const slug = typeof given === "string" ? given : "";
+  // Own keys only: a bare PAGES[slug] also matched names every object
+  // inherits ("constructor", "__proto__", "toString"), which skipped the 404
+  // and sent Notion a request for a junk page id.
+  const pageId = Object.hasOwn(PAGES, slug) ? PAGES[slug] : undefined;
   if (!pageId) {
     res.statusCode = 404;
     return res.end("Unknown page.");

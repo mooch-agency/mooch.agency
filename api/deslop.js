@@ -43,14 +43,16 @@ const { guard, makeLimiter } = require("./_guard.js");
 
 const MODEL = process.env.DESLOP_MODEL || "claude-sonnet-5";
 const PRICE = process.env.DESLOP_PRICE_USD || "0.10";
-const NETWORK = process.env.X402_NETWORK || "base-sepolia";
+// Cast, not checked: an unsupported value fails at runtime in
+// processPriceToAtomicAmount, which buildPaymentRequirements turns into a 500.
+const NETWORK = /** @type {import("x402/types").Network} */ (process.env.X402_NETWORK || "base-sepolia");
 
 // x402.org's facilitator is keyless and testnet-only. CDP's facilitator
 // needs authenticated requests (below), so mainnet gets a different default.
 const DEFAULT_FACILITATOR_URL = NETWORK === "base"
   ? "https://api.cdp.coinbase.com/platform/v2/x402"
   : "https://x402.org/facilitator";
-const FACILITATOR_URL = process.env.X402_FACILITATOR_URL || DEFAULT_FACILITATOR_URL;
+const FACILITATOR_URL = /** @type {`${string}://${string}`} */ (process.env.X402_FACILITATOR_URL || DEFAULT_FACILITATOR_URL);
 const CDP_API_KEY_ID = process.env.CDP_API_KEY_ID;
 const CDP_API_KEY_SECRET = process.env.CDP_API_KEY_SECRET;
 
@@ -176,6 +178,7 @@ function totalWords(text) {
   return String(text || "").split(/\s+/).filter((w) => /[0-9A-Za-z]/.test(w)).length;
 }
 
+/** @returns {import("x402/types").PaymentRequirements[]} */
 function buildPaymentRequirements(req) {
   const priced = processPriceToAtomicAmount(PRICE, NETWORK);
   if ("error" in priced) throw new Error(priced.error);
@@ -201,7 +204,9 @@ function buildPaymentRequirements(req) {
       },
       output: { cleaned: "string", changelog: "string" },
     },
-    extra: asset.eip712,
+    // Only EVM assets carry eip712 (this endpoint is EVM-only); the guard
+    // spells that out for the type check and reads the same at runtime.
+    extra: "eip712" in asset ? asset.eip712 : undefined,
   }];
 }
 
@@ -229,7 +234,7 @@ async function runDeslop(text) {
     console.error("anthropic error", upstream.status, detail.slice(0, 500));
     throw new Error("model_error");
   }
-  const data = await upstream.json();
+  const data = /** @type {any} */ (await upstream.json());
   const full = (data.content || []).map((b) => b.text || "").join("");
   // The prompt's output format is "**Cleaned draft** ... **Changelog** ...".
   // Try the exact heading first, then a looser match (different emphasis,
@@ -295,7 +300,11 @@ const handler = async (req, res) => {
 
   let decoded;
   try {
-    decoded = deps.decodePayment(paymentHeader);
+    // exact.evm.decodePayment only ever yields an EVM payload (with
+    // authorization), but is typed as the EVM-or-Solana union.
+    decoded = /** @type {import("x402/types").PaymentPayload & { payload: import("x402/types").ExactEvmPayload }} */ (
+      deps.decodePayment(paymentHeader)
+    );
     decoded.x402Version = X402_VERSION;
   } catch (e) {
     return reply402(res, accepts, "Invalid or malformed payment header");
@@ -373,7 +382,7 @@ const handler = async (req, res) => {
     // claimed so the same header cannot be replayed, and log enough to
     // reconcile against the wallet by hand.
     if (nonce) markNonce(nonce, "uncertain");
-    const auth = (decoded.payload && decoded.payload.authorization) || {};
+    const auth = /** @type {{ from?: string }} */ ((decoded.payload && decoded.payload.authorization) || {});
     console.error("settle uncertain: output returned without settlement confirmation", {
       nonce,
       payer: auth.from,

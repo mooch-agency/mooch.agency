@@ -120,9 +120,6 @@ test('a dead-domain link is labelled as such, not as a status code', () => {
 //
 // "We found nothing" and "we couldn't look properly" are different claims and
 // only one of them is ours to make.
-const degraded = (notes, extra = {}) =>
-  record([finding('low')], { broken: [], ...extra.link_check });
-
 test('a thin run with unread pages does not claim the site is in good shape', () => {
   const rec = record([finding('low')]);
   rec.coverage = { notes: ['the homepage https://example.com/ was unreadable (bot-block or empty); findings may be limited'] };

@@ -63,13 +63,23 @@ const ADMIT = {
   },
 };
 
+// Test seam, same pattern as api/deslop.js: production uses exactly this, and
+// scripts/api-rewrite.test.mjs swaps it to fake the model with no network.
+// A wrapper rather than the bare global so fetch is looked up per call, as
+// it always was.
+const deps = {
+  fetch: (url, init) => fetch(url, init),
+};
+
 module.exports = async function handler(req, res) {
   const admit = guard(req, res, ADMIT);
   if (!admit) return;
   if (admit.rateLimited) return admit.replyRate();
 
+  // A non-string text (a number, an array) is as empty as a missing one;
+  // calling .trim() on it used to throw, a 500 instead of this 400.
   const { text } = await readBody(req);
-  if (!text || !text.trim()) {
+  if (typeof text !== "string" || !text.trim()) {
     res.statusCode = 400;
     return res.end("Nothing to rewrite.");
   }
@@ -131,6 +141,7 @@ module.exports = async function handler(req, res) {
       try { res.write(`data: ${JSON.stringify(tok)}\n\n`); } catch {}
     },
     ...(claude ? pickers.claude : pickers.openaiChat),
+    fetchImpl: deps.fetch,
   });
   abort.settle();
 
@@ -160,3 +171,5 @@ module.exports = async function handler(req, res) {
   res.write("event: done\ndata: end\n\n");
   res.end();
 };
+
+module.exports.deps = deps;

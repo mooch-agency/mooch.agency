@@ -167,9 +167,10 @@ Four things advertise the site to agents, on top of `llms.txt` and `sitemap.xml`
   (Cloudflare RFC v0.2.0), answering "what skills does mooch publish?" from the
   front door rather than only from GitHub.
 - **Markdown for agents.** Any page requested with `Accept: text/markdown`
-  gets its Markdown copy instead of the HTML (`middleware.js`, Vercel Routing
-  Middleware, because Vercel serves an existing file before a `vercel.json`
-  rewrite could fire). The copies live in `md/`, generated from each page's
+  (q above 0 and at least text/html's q, so `q=0` or a preference for HTML
+  gets the page) gets its Markdown copy instead of the HTML (`middleware.js`,
+  Vercel Routing Middleware, because Vercel serves an existing file before a
+  `vercel.json` rewrite could fire). The copies live in `md/`, generated from each page's
   `<main>` by `scripts/markdown-pages.mjs` and committed, since there is no
   build step. A pre-commit hook (`.githooks/pre-commit`, installed by `pnpm
   install`) rebuilds and stages `md/` whenever a commit touches a page; run

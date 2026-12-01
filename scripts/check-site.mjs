@@ -56,7 +56,6 @@ const WRITE_IGNORE = ARGV.includes('--write-ignore');
 const rootArg = ARGV.find((a) => !a.startsWith('-'));
 const ROOT = rootArg ? path.resolve(rootArg) : path.resolve(__dirname, '..');
 
-const SITE_ORIGIN = 'https://mooch.agency';
 const CURRENT_YEAR = new Date().getFullYear(); // today; a page dated 2026 passes in 2026, is "stale" in 2027
 
 // ---- Sensible SEO bounds ---------------------------------------------------
@@ -481,7 +480,6 @@ function checkIndexHygiene(pages) {
   const sitemapRaw = read('sitemap.xml');
   const locs = [...sitemapRaw.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/gi)].map((m) => m[1]);
   const sitemapKeys = new Set(locs.map(locToKey));
-  const pageKeys = new Set(pages.map(fileToKey));
 
   // 1. Every sitemap <loc> resolves to a real file (catches stale entries /
   //    broken internal links in the sitemap).
@@ -709,7 +707,7 @@ function checkRegistry() {
       if (!/^og-.*\.png$/.test(p)) continue;
       // Templates carry og-[slug].png on purpose: a placeholder for the page
       // that gets made from them, not a card that could resolve.
-      if (/[\[\]]/.test(p)) continue;
+      if (/[[\]]/.test(p)) continue;
       if (!referenced.has(p)) referenced.set(p, rel);
       if (!has(p) && !redirectSources.has(p)) {
         fail('Registry', rel, `card "${p}" is neither a file nor a vercel.json redirect source; a card URL must never 404 (CLAUDE.md, "Retiring a card")`);

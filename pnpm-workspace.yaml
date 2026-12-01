@@ -1,0 +1,25 @@
+# pnpm settings for this repo, which is a single package: `packages` lists
+# only the root. pnpm 10 would assume that, but pnpm 9 (which Vercel may
+# pick for a lockfileVersion 9.0 project) refuses to install with "packages
+# field missing or empty". audit/ is a separate project with its own
+# package.json, lockfile and pnpm-workspace.yaml.
+packages:
+  - '.'
+
+# Supply-chain hold (the house rule): pnpm never resolves a version published
+# less than 14 days ago (20160 minutes). Hijacked releases are usually caught
+# and pulled within hours or days, so two weeks lets someone else find them
+# first. It bites when pnpm resolves (pnpm add, pnpm update, or an install
+# that has to change the lockfile); a frozen install of the committed
+# lockfile, as in CI and on Vercel, resolves nothing. Needs pnpm 10.16+.
+#
+# An urgent dated fix (a security release younger than 14 days) goes under
+# minimumReleaseAgeExclude with a comment saying when it comes off: the day
+# that version turns 14 days old. On pnpm 10.19+ list the exact version so
+# only that release skips the hold:
+#
+#   minimumReleaseAgeExclude:
+#     - some-package@1.2.3   # GHSA-xxxx-xxxx-xxxx; remove on YYYY-MM-DD
+#
+# (A bare package name, which older pnpm needs, exempts every version.)
+minimumReleaseAge: 20160

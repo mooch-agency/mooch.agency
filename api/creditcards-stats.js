@@ -46,10 +46,20 @@ const ADMIT = {
   },
 };
 
+// Test seam, same pattern as api/deslop.js: production uses exactly this, and
+// scripts/api-creditcards-stats.test.mjs swaps it to fake OpenSea with no
+// network. A wrapper rather than the bare global so fetch is looked up per
+// call, as it always was.
+const deps = {
+  fetch: (url, init) => fetch(url, init),
+};
+
+// OpenSea's JSON is untyped here; the handler checks every field it reads.
+/** @returns {Promise<any>} */
 async function opensea(path) {
   const headers = { accept: "application/json" };
   if (process.env.OPENSEA_API_KEY) headers["x-api-key"] = process.env.OPENSEA_API_KEY;
-  const res = await fetch(`https://api.opensea.io/api/v2/${path}`, {
+  const res = await deps.fetch(`https://api.opensea.io/api/v2/${path}`, {
     headers,
     signal: AbortSignal.timeout(5000),
   });
@@ -91,7 +101,9 @@ module.exports = async function handler(req, res) {
     return res.end(
       JSON.stringify({
         floorEth,
-        floorUsd: Number.isFinite(usdPerEth) ? Math.round(floorEth * usdPerEth) : null,
+        // Number(null) and Number("") are 0, and a $0 floor would sit in the
+        // edge cache for half an hour: only a positive price is a price.
+        floorUsd: Number.isFinite(usdPerEth) && usdPerEth > 0 ? Math.round(floorEth * usdPerEth) : null,
         supply,
         owners,
         updatedAt: new Date().toISOString(),
@@ -104,3 +116,5 @@ module.exports = async function handler(req, res) {
     return res.end(JSON.stringify({ error: "Stats unavailable." }));
   }
 };
+
+module.exports.deps = deps;

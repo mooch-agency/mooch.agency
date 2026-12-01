@@ -11,6 +11,7 @@
 //     closed only on a definitive negative
 //   - the unified order: method answers before the kill switch
 //   - the table test: every endpoint in api/ goes through the guard
+//   - the shared body reader hands back an object, whatever JSON arrives
 
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +19,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { makeLimiter, hasMailExchanger } from '../api/_guard.js';
+import { EventEmitter } from 'node:events';
+
+import { makeLimiter, hasMailExchanger, readBody } from '../api/_guard.js';
 import { timeoutError } from '../api/_notion.js';
 import feedback from '../api/feedback.js';
 import audit from '../api/audit.js';
@@ -237,4 +240,35 @@ test('every endpoint in api/ goes through the shared guard', () => {
     assert.match(src, /require\("\.\/_guard\.js"\)/, `${f} must require _guard.js`);
     assert.match(src, /\bguard\(req, res, /, `${f} must admit requests through guard()`);
   }
+});
+
+// --- the shared body reader --------------------------------------------------
+
+// Callers destructure what readBody returns, so JSON that parses to anything
+// but a plain object must read as an empty body: a `null` used to reach
+// `const { text } = null` and answer 500 instead of the endpoint's own 400.
+test('readBody: JSON that is not an object reads as an empty body', async () => {
+  for (const body of ['null', '5', '"text"', '[]', '["x"]', [], ['x'], 'not json', '']) {
+    assert.deepEqual(await readBody({ headers: {}, body }), {}, JSON.stringify(body));
+  }
+  // The raw-stream path, for a caller with no JSON content-type.
+  for (const raw of ['null', '5', '[]', 'not json']) {
+    const req = new EventEmitter();
+    req.headers = {};
+    const read = readBody(req);
+    req.emit('data', raw);
+    req.emit('end');
+    assert.deepEqual(await read, {}, raw);
+  }
+  // An object still comes through, parsed or not.
+  assert.deepEqual(await readBody({ headers: {}, body: '{"text":"hi"}' }), { text: 'hi' });
+  assert.deepEqual(await readBody({ headers: {}, body: { text: 'hi' } }), { text: 'hi' });
+
+  // feedback reads body.event straight off the result: a null body used to
+  // throw inside its try and answer 502 "Feedback write failed.".
+  feedback.deps.notion = async () => { throw new Error('Notion must not be called'); };
+  const res = fakeRes();
+  await feedback(fakeReq({ body: 'null', headers: { origin: 'https://mooch.agency' } }), res);
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body, 'Unknown event.');
 });

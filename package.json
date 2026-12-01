@@ -9,12 +9,15 @@
     "ci:validate-html": "html-validate \"*.html\" \"prompts/*.html\"",
     "counts:build": "node scripts/copy-counts.mjs",
     "counts:check": "node scripts/copy-counts.mjs --check",
+    "lint": "eslint .",
     "md:build": "node scripts/markdown-pages.mjs",
     "md:check": "node scripts/markdown-pages.mjs --check",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
     "skills:build": "node scripts/agent-skills.mjs",
     "skills:sync": "node scripts/agent-skills.mjs --sync",
-    "test": "node --test scripts/*.test.mjs"
+    "smoke": "playwright test",
+    "test": "node --test scripts/*.test.mjs",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@coinbase/cdp-sdk": "^1.55.0",
@@ -24,8 +27,14 @@
     "x402": "^1.2.0"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.20.5",
     "cheerio": "^1.2.0",
-    "html-validate": "^11.5.6"
+    "eslint": "10.15.0",
+    "globals": "17.14.0",
+    "html-validate": "^11.5.6",
+    "typescript": "6.0.3"
   },
   "pnpm": {
     "overrides": {

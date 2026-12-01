@@ -50,6 +50,15 @@ const ADMIT = {
   },
 };
 
+// Test seam, same pattern as api/deslop.js: production uses exactly this, and
+// scripts/api-say-less.test.mjs swaps it to fake both arms with no network.
+// A wrapper rather than the bare global so fetch is looked up per call, as
+// it always was. LangSmith tracing (api/_langsmith.js) is not behind it: it
+// only runs when LANGSMITH_API_KEY is set, which the tests unset.
+const deps = {
+  fetch: (url, init) => fetch(url, init),
+};
+
 // Matches web/say-less.html's countWords exactly: every whitespace-run
 // token containing a letter or digit, code included. Same rule the
 // benchmark and the local tool use, so this page can't quietly drift from
@@ -93,6 +102,7 @@ async function streamArm(arm, system, question, write, signal) {
       write({ arm, delta: tok });
     },
     ...pickers.claude,
+    fetchImpl: deps.fetch,
   });
 
   const words = totalWords(full);
@@ -237,3 +247,5 @@ module.exports = async function handler(req, res) {
 
   try { res.end(); } catch {}
 };
+
+module.exports.deps = deps;

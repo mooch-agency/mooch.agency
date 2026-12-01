@@ -26,3 +26,7 @@ mooch-cards/pnpm-lock.yaml
 # Dependencies are installed per environment, never committed.
 node_modules/
 .env*
+
+# Playwright smoke test output (pnpm smoke). Traces and reports, local or CI.
+test-results/
+playwright-report/

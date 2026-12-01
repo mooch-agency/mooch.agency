@@ -77,7 +77,7 @@ console.log(`distinct findings across all runs: ${rows.length}`);
 console.log(`stable (in all ${runs.length}): ${stable.length}`);
 console.log(`volatile: ${volatile_.length}   appeared exactly once: ${once.length}`);
 
-console.log('\n%-4s %-9s %s'.replace(/%-(\d+)s/g, (_, w) => ''.padEnd(0)), '');
+console.log('\n');
 console.log(['runs'.padEnd(6), 'sev'.padEnd(10), 'category'.padEnd(13), 'quote'].join(''));
 for (const [, v] of rows) {
   const sev = [...v.sev].join('/');

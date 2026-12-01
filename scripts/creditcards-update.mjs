@@ -526,10 +526,10 @@ async function refreshStats(data, fetchImpl) {
     return 'OpenSea';
   } catch (direct) {
     const res = await fetchImpl(SITE_STATS, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) throw new Error(`${direct.message}; site stats ${res.status}`);
+    if (!res.ok) throw new Error(`${direct.message}; site stats ${res.status}`, { cause: direct });
     const s = await res.json();
     if (typeof s.floorEth !== 'number' || typeof s.supply !== 'number' || typeof s.owners !== 'number') {
-      throw new Error(`${direct.message}; site stats payload missing a field`);
+      throw new Error(`${direct.message}; site stats payload missing a field`, { cause: direct });
     }
     data.meta.stats = {
       floorEth: s.floorEth,
