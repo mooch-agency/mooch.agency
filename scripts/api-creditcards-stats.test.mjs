@@ -167,3 +167,19 @@ test('a missing USD price still returns the floor, with floorUsd null', async ()
   assert.equal(res.statusCode, 200);
   assert.equal(JSON.parse(res.body).floorUsd, null);
 });
+
+// Number(null), Number('') and Number('0') are all 0, which used to give a
+// $0 floor that the edge then cached for half an hour. No real ETH price is
+// zero or negative, so any of these means "no USD price".
+test('a null, empty, zero or negative USD price gives floorUsd null, never $0', async () => {
+  for (const usd_price of [null, '', '0', 0, -1, 'abc']) {
+    deps.fetch = opensea({
+      collection: jsonResponse({ total_supply: 1000, pricing_currencies: { listing_currency: { usd_price } } }),
+    }).impl;
+    const res = await call(get());
+    assert.equal(res.statusCode, 200, JSON.stringify(usd_price));
+    const body = JSON.parse(res.body);
+    assert.equal(body.floorUsd, null, JSON.stringify(usd_price));
+    assert.equal(body.floorEth, 0.25);
+  }
+});

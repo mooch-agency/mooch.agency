@@ -101,7 +101,9 @@ module.exports = async function handler(req, res) {
     return res.end(
       JSON.stringify({
         floorEth,
-        floorUsd: Number.isFinite(usdPerEth) ? Math.round(floorEth * usdPerEth) : null,
+        // Number(null) and Number("") are 0, and a $0 floor would sit in the
+        // edge cache for half an hour: only a positive price is a price.
+        floorUsd: Number.isFinite(usdPerEth) && usdPerEth > 0 ? Math.round(floorEth * usdPerEth) : null,
         supply,
         owners,
         updatedAt: new Date().toISOString(),
