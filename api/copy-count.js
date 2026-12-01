@@ -106,7 +106,10 @@ const handler = async function handler(req, res) {
   const slug = method === "GET"
     ? String((req.query && req.query.slug) || "")
     : String((await readBody(req)).slug || "");
-  const pageId = PAGES[slug];
+  // Own keys only: a bare PAGES[slug] also matched names every object
+  // inherits ("constructor", "__proto__", "toString"), which skipped the 404
+  // and sent Notion a request for a junk page id.
+  const pageId = Object.hasOwn(PAGES, slug) ? PAGES[slug] : undefined;
   if (!pageId) {
     res.statusCode = 404;
     return res.end("Unknown page.");

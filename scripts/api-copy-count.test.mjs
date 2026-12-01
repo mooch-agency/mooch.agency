@@ -102,6 +102,10 @@ test('an unknown slug is a 404 and never reaches Notion', async () => {
   for (const req of [
     read('nope'),
     read(''),
+    // Names every plain object inherits: the allowlist is own keys only.
+    read('constructor'),
+    copy('__proto__'),
+    copy('toString'),
     fakeReq({ method: 'POST', body: 'not json', headers: SITE }),
   ]) {
     const res = await call(req);
