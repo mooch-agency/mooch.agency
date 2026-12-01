@@ -13,7 +13,8 @@
 //      and writes md/<slug>.md (md/index.md for the homepage), plus
 //      md/slugs.js listing the slugs that have a Markdown copy.
 //   2. middleware.js serves md/<slug>.md in place of the HTML when a request
-//      asks for text/markdown, and only for slugs in md/slugs.js.
+//      prefers text/markdown (its q above 0 and at least text/html's), and
+//      only for slugs in md/slugs.js.
 //   3. The files are committed (the site has no build step), and
 //      `--check` fails CI when a page changed but its Markdown wasn't rebuilt.
 //

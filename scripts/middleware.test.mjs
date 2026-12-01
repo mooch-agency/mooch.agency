@@ -1,7 +1,7 @@
-// Characterization tests for middleware.js, the Markdown-for-agents content
-// negotiation that sits in front of every page. They pin what it does today,
-// including two cases that look questionable (flagged below), so any change
-// to them is a decision rather than an accident.
+// Tests for middleware.js, the Markdown-for-agents content negotiation that
+// sits in front of every page. They started as characterization tests of
+// what it did; the q-value cases were then changed on purpose (Dec 2026) so
+// a client that prefers HTML, or refuses Markdown with q=0, gets HTML.
 //
 // The middleware answers with @vercel/functions' rewrite() or next(), both
 // plain Responses: a rewrite carries its target in the x-middleware-rewrite
@@ -79,13 +79,33 @@ test('/index is not the homepage here: it falls through (cleanUrls redirects it)
   assertPassThrough(run('/index', MD));
 });
 
-// Flagged, not changed: the check is "does Accept mention text/markdown",
-// not content negotiation, so a client that says it prefers HTML (or that
-// Markdown is unacceptable, q=0) still gets Markdown. Pinned so a fix is a
-// deliberate change with its own test, not drift.
-test('FLAGGED: Markdown at a low or zero q-value still wins over HTML', () => {
-  assertMarkdown(run('/axbeat', 'text/html, text/markdown;q=0.1'), 'axbeat.md');
-  assertMarkdown(run('/axbeat', 'text/html, text/markdown;q=0'), 'axbeat.md');
+// Until Dec 2026 the check was "does Accept mention text/markdown", so a
+// client that preferred HTML, or said Markdown was unacceptable (q=0), still
+// got Markdown. Now the q-values decide.
+test('Markdown at a zero q, or ranked below HTML, gets the HTML page', () => {
+  assertPassThrough(run('/axbeat', 'text/html, text/markdown;q=0.1'));
+  assertPassThrough(run('/axbeat', 'text/html, text/markdown;q=0'));
+  assertPassThrough(run('/axbeat', 'text/markdown;q=0'));
+  assertPassThrough(run('/axbeat', 'text/markdown;q=0.5, text/html;q=0.9'));
+});
+
+// HTML's q comes from the most specific range that covers it: text/html,
+// then text/*, then */*. Markdown has to be named outright (a wildcard is
+// not a Markdown request), and a tie goes to Markdown: naming it at all is
+// a deliberate ask.
+test('Markdown wins when it ranks at least as high as HTML, wildcards included', () => {
+  assertMarkdown(run('/axbeat', 'text/markdown, text/html'), 'axbeat.md');
+  assertMarkdown(run('/axbeat', 'text/html;q=0.9, text/markdown'), 'axbeat.md');
+  assertMarkdown(run('/axbeat', 'text/markdown;q=0.5'), 'axbeat.md');
+  assertMarkdown(run('/axbeat', 'text/markdown, */*;q=0.8'), 'axbeat.md');
+  assertMarkdown(run('/axbeat', 'text/markdown; charset=utf-8; q=0.5, text/html;q=0.5'), 'axbeat.md');
+  assertMarkdown(run('/axbeat', 'text/markdown;q=0.7, text/*;q=0.6, */*'), 'axbeat.md');
+
+  assertPassThrough(run('/axbeat', 'text/markdown;q=0.5, */*'));
+  assertPassThrough(run('/axbeat', 'text/markdown;q=0.5, text/*;q=0.6, */*;q=0.1'));
+  // A malformed q drops that range, so this is no Markdown request at all.
+  assertPassThrough(run('/axbeat', 'text/markdown;q=abc'));
+  assertPassThrough(run('/axbeat', 'text/markdown;q=2'));
 });
 
 test('the matcher sends page paths here and keeps api, md, .well-known and files out', () => {
