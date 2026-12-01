@@ -1,4 +1,4 @@
-// The replies four endpoints send their pages, shared by two suites so they
+// The replies five endpoints send their pages, shared by two suites so they
 // cannot drift apart. Not a test file itself: `pnpm test` only runs
 // *.test.mjs.
 //
@@ -10,8 +10,7 @@
 //
 // So when an endpoint changes what it sends, its unit test fails until this
 // file changes, and the smoke tests then show whether the page still copes.
-// (axbeat-lead and audit have no unit tests yet; their smoke fakes are still
-// written by hand.)
+// (audit has no unit tests yet; its smoke fakes are still written by hand.)
 
 // --- /api/rewrite (paulgraham.html): one SSE stream over fetch -------------
 export const rewrite = {
@@ -58,4 +57,34 @@ export const copyCount = {
   // The count Notion holds: GET answers { count }, POST { count: count + 1 }.
   count: 42,
   outage: { status: 502, body: { error: 'Copy count unavailable.' } },
+};
+
+// --- /api/axbeat-lead (axbeat.html): JSON, Notion-backed -------------------
+// A reply that depends on the address carries that address, so the unit test
+// sends it and the smoke test types it: the page is shown exactly what the
+// endpoint answers for what a visitor entered.
+export const axbeatLead = {
+  // An address every check passes.
+  email: 'dev@base.org',
+  // A stored row: the lead id is built from the page's idempotency key.
+  sent: (key) => ({ ok: true, leadId: `axb_${key}` }),
+  // The addresses the endpoint turns away, one per check, in the order it
+  // runs them. The page must key its copy on `error`, which is "email" for
+  // all three; `reason` only names the check, for analytics. Keying on
+  // reason first sent every one of these to the "didn't send on our end"
+  // fallback, telling the visitor our side broke when their address did.
+  rejected: {
+    // Passes the page's own check (text either side of an @) but not the
+    // endpoint's: a local part may not start with a dot.
+    syntax: { email: '.dev@base.org', status: 400, body: { ok: false, error: 'email', reason: 'syntax' } },
+    // On Mailchecker's disposable-address list.
+    blocklist: { email: 'dev@mailinator.com', status: 400, body: { ok: false, error: 'email', reason: 'blocklist' } },
+    // A domain that takes no mail. The unit test fakes the DNS lookup to say
+    // so for this domain alone; nothing ever resolves it.
+    mx: { email: 'dev@no-mail.invalid', status: 400, body: { ok: false, error: 'email', reason: 'mx' } },
+  },
+  // Our side failing on an address that passed: Notion refused the write.
+  storeFailure: { status: 502, body: { ok: false, error: 'store' } },
+  // Over the per-IP cap of five a minute.
+  rateLimited: { status: 429, body: { ok: false, error: 'rate' } },
 };

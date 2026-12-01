@@ -6,13 +6,12 @@
 // No network and no functions: the static site is served as files (as
 // Vercel serves it, clean URLs), every request leaving localhost is
 // aborted, and each /api/ call is answered by the test that expects it.
-// For rewrite, say-less, creditcards-stats and copy-count the reply comes
-// from scripts/api-replies.mjs, which those endpoints' unit tests assert
-// they really send, so a change to what an endpoint sends shows up here.
-// The axbeat-lead and audit fakes are hand-written from the endpoint code
-// (no unit tests to share with yet) and can drift. Every happy path asserts
-// its route was hit, so a page that silently stopped calling the API cannot
-// pass.
+// For rewrite, say-less, creditcards-stats, copy-count and axbeat-lead the
+// reply comes from scripts/api-replies.mjs, which those endpoints' unit tests
+// assert they really send, so a change to what an endpoint sends shows up
+// here. The audit fakes are hand-written from the endpoint code (no unit
+// tests to share with yet) and can drift. Every happy path asserts its route
+// was hit, so a page that silently stopped calling the API cannot pass.
 
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
@@ -188,8 +187,11 @@ test.describe('creditcards', () => {
 // --- /axbeat: a row's report form (api/axbeat-lead.js) ------------------------
 
 test.describe('axbeat', () => {
+  const R = REPLIES.axbeatLead;
   // /axbeat#base opens Base's row on load (openFromHash), which builds its form.
   const form = (page) => page.locator('form.mail[data-chain="Base"]');
+  // What the endpoint answers for a stored row, keyed on what the page sent.
+  const sent = (req) => json(R.sent(req.postDataJSON().idempotency_key));
 
   async function request(page, email) {
     await form(page).locator('input').fill(email);
@@ -197,24 +199,42 @@ test.describe('axbeat', () => {
   }
 
   test('a report request is sent and the form becomes the confirmation', async ({ page }) => {
-    const hits = await answer(page, '**/api/axbeat-lead', json({ ok: true, leadId: 'lead-1' }));
+    const hits = await answer(page, '**/api/axbeat-lead', sent);
     await page.goto('/axbeat#base');
-    await request(page, 'dev@base.org');
+    await request(page, R.email);
 
-    await expect(page.locator('.rowcta')).toContainText('On its way to dev@base.org.');
+    await expect(page.locator('.rowcta')).toContainText(`On its way to ${R.email}.`);
     await expect(form(page)).toHaveAttribute('data-state', 'sent');
     expect(hits).toHaveLength(1);
-    const sent = hits[0].postDataJSON();
-    expect(sent.email).toBe('dev@base.org');
-    expect(sent.idempotency_key).toMatch(/^[0-9a-f]{32}$/);
+    const body = hits[0].postDataJSON();
+    expect(body.email).toBe(R.email);
+    expect(body.idempotency_key).toMatch(/^[0-9a-f]{32}$/);
   });
+
+  // An address the endpoint turns away is the visitor's to fix, not ours, so
+  // it must never get the "didn't send on our end" mailto: that told people
+  // our side broke and invited them to email us a bad address.
+  for (const [reason, r] of Object.entries(R.rejected)) {
+    test(`a ${reason} rejection asks for another address, with no mailto`, async ({ page }) => {
+      const hits = await answer(page, '**/api/axbeat-lead', json(r.body, r.status));
+      await page.goto('/axbeat#base');
+      await request(page, r.email);
+
+      const said = form(page).locator('[data-role=said]');
+      await expect(said).toHaveText('That address didn’t check out. Try another.');
+      await expect(said.locator('a')).toHaveCount(0);
+      await expect(form(page)).toHaveAttribute('data-state', 'error');
+      await expect(form(page).locator('input')).toBeEnabled();
+      expect(hits).toHaveLength(1);
+    });
+  }
 
   test('a store failure offers the ready-written email and a retry works', async ({ page }) => {
     let fail = true;
-    const hits = await answer(page, '**/api/axbeat-lead', () =>
-      fail ? json({ ok: false, error: 'store' }, 500) : json({ ok: true, leadId: 'lead-2' }));
+    const hits = await answer(page, '**/api/axbeat-lead', (req) =>
+      fail ? json(R.storeFailure.body, R.storeFailure.status) : sent(req));
     await page.goto('/axbeat#base');
-    await request(page, 'dev@base.org');
+    await request(page, R.email);
 
     const said = form(page).locator('[data-role=said]');
     await expect(said).toContainText('That didn’t send on our end.');
@@ -224,7 +244,7 @@ test.describe('axbeat', () => {
 
     fail = false;
     await form(page).locator('button').click();
-    await expect(page.locator('.rowcta')).toContainText('On its way to dev@base.org.');
+    await expect(page.locator('.rowcta')).toContainText(`On its way to ${R.email}.`);
     // Same fill, so the retry carries the same idempotency key.
     expect(hits).toHaveLength(2);
     expect(hits[1].postDataJSON().idempotency_key).toBe(hits[0].postDataJSON().idempotency_key);
@@ -232,9 +252,9 @@ test.describe('axbeat', () => {
 
   test('a 429 holds the form shut for the cooldown, then reopens it', async ({ page }) => {
     await page.clock.install();
-    const hits = await answer(page, '**/api/axbeat-lead', json({ ok: false, error: 'rate' }, 429));
+    const hits = await answer(page, '**/api/axbeat-lead', json(R.rateLimited.body, R.rateLimited.status));
     await page.goto('/axbeat#base');
-    await request(page, 'dev@base.org');
+    await request(page, R.email);
 
     await expect(form(page).locator('[data-role=said]')).toHaveText(
       'That’s a few too many at once. Try again in a minute.');
