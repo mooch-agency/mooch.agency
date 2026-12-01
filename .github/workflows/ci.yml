@@ -49,24 +49,35 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - name: Install
+        id: install
+        run: pnpm install --frozen-lockfile
+
+      # Every check below runs even when an earlier one failed, so one red
+      # PR shows every problem at once: a lint or type error used to skip
+      # the HTML, link, site and unit checks behind it. They still need a
+      # good install (and stop if the run is cancelled); the job fails if
+      # any of them failed.
 
       # 0. ESLint on the hand-written JS (api/, middleware, page scripts,
       #    scripts/, audit/). Seconds, and the cheapest net for an undefined
       #    or shadowed name: a shadowed import took /api/rewrite down for
       #    three weeks in Nov 2026 with every other check green.
       - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm lint
 
       # 0b. Type check of the server JS (api/, middleware.js) with checkJs,
       #     not strict, no emit. About a second. It reports the same
       #     shadowed-import bug as "used before its declaration".
       - name: Type check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm typecheck
 
       # 1. Valid HTML across the shipped site (non-shipped pages are skipped via
       #    .htmlvalidateignore, which mirrors check-site.mjs's exclusion list).
       - name: Validate HTML
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm run ci:validate-html
 
       # 2. Broken internal + sitemap links. Two deliberate scoping decisions:
@@ -89,10 +100,12 @@ jobs:
       #        Cards portal and subscribe links): they exist only at runtime as
       #        api/*.js, so a file check can never resolve them.
       - name: Enumerate shipped pages (single source of truth for lychee)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         id: shipped
         run: echo "files=$(node scripts/check-site.mjs --list-pages | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
 
       - name: Check internal links (lychee)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         uses: lycheeverse/lychee-action@v2
         with:
           args: >-
@@ -109,11 +122,13 @@ jobs:
       # 3. The 10-discipline site checks (SEO, content hygiene, tokens, social
       #    cards, index hygiene, uniqueness). Exits non-zero with file+line.
       - name: Run site checks
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm run ci:check
 
       # 4. Root unit tests (scripts/*.test.mjs). Until Nov 2026 these ran
       #    nowhere but by hand: only audit/'s own suite ran in CI.
       - name: Run unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test
 
   # ---------------------------------------------------------------------------
@@ -297,10 +312,13 @@ jobs:
   # Gated in-job like a11y-perf, but decided BEFORE install so a PR that
   # cannot change what these pages run costs only a checkout. "Can change"
   # means: a page the spec covers, any root script or stylesheet the pages
-  # load, the spec or its config, the dependencies, or this workflow.
-  # Deletions count too (no --diff-filter=d, unlike a11y-perf): deleting
-  # state.js is exactly the change that breaks a page. Skipped steps leave
-  # the job green, which ci-required counts as a pass.
+  # load, the spec or its config, an endpoint (api/) or the replies the
+  # spec shares with the endpoints' unit tests (scripts/api-replies.mjs),
+  # the dependencies, or this workflow. Deletions count too (no
+  # --diff-filter=d, unlike a11y-perf): deleting state.js is exactly the
+  # change that breaks a page. Skipped steps leave the job green, which
+  # ci-required counts as a pass. Any doubt (no base ref, or a diff that
+  # fails) runs the tests rather than skipping or failing the job.
   # ---------------------------------------------------------------------------
   smoke:
     runs-on: ubuntu-latest
@@ -322,11 +340,17 @@ jobs:
             echo "base origin/$BASE_REF not found; running"
             files="(unknown)"
           else
-            # :(glob) keeps * from crossing /, so api/ and scripts/ stay out.
+            # :(glob) keeps * from crossing /, so only root scripts and
+            # stylesheets match; api/ is listed on its own.
+            # The diff itself can fail too: the depth-1 fetch above can
+            # leave the base with no merge base in reach ("no merge base").
+            # The step runs under bash -e, so without the fallback that
+            # failure would fail the job instead of running the tests.
             files=$(git diff --name-only "origin/$BASE_REF"...HEAD -- \
               index.html say-less.html paulgraham.html creditcards.html axbeat.html 'prompts/*.html' \
-              ':(glob)*.js' ':(glob)*.css' \
-              e2e playwright.config.mjs package.json pnpm-lock.yaml .github/workflows/ci.yml)
+              ':(glob)*.js' ':(glob)*.css' api scripts/api-replies.mjs \
+              e2e playwright.config.mjs package.json pnpm-lock.yaml .github/workflows/ci.yml) \
+              || { echo "git diff against origin/$BASE_REF failed; running"; files="(unknown)"; }
           fi
           if [ -n "$files" ]; then run=true; else run=false; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
