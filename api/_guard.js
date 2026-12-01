@@ -138,11 +138,14 @@ function parseGivenBody(req) {
 // (a caller without an application/json content-type) now stops buffering at
 // maxBytes rather than holding an arbitrarily large body in memory; an
 // over-size body reads as empty and fails validation like any other junk.
+// JSON that parses to anything but a plain object (null, a number, a string,
+// an array) reads as empty too: callers destructure the result, and a JSON
+// null used to throw there, a 500 instead of the endpoint's own 400.
 function readBody(req, { maxBytes = 64 * 1024 } = {}) {
-  if (req.body && typeof req.body === "object") return Promise.resolve(req.body);
+  if (req.body && typeof req.body === "object") return Promise.resolve(asObject(req.body));
   if (typeof req.body === "string") {
     try {
-      return Promise.resolve(JSON.parse(req.body || "{}"));
+      return Promise.resolve(asObject(JSON.parse(req.body || "{}")));
     } catch {
       return Promise.resolve({});
     }
@@ -160,13 +163,18 @@ function readBody(req, { maxBytes = 64 * 1024 } = {}) {
     });
     req.on("end", () => {
       try {
-        resolve(JSON.parse(raw || "{}"));
+        resolve(asObject(JSON.parse(raw || "{}")));
       } catch {
         resolve({});
       }
     });
     req.on("error", () => resolve({}));
   });
+}
+
+// A parsed body as a plain object, or {} for any other JSON value.
+function asObject(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
 // --- MX deliverability -------------------------------------------------------
@@ -250,5 +258,6 @@ module.exports = {
   refererPolicy,
   parseGivenBody,
   readBody,
+  asObject,
   hasMailExchanger,
 };

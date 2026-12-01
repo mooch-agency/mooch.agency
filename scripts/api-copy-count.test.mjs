@@ -115,6 +115,32 @@ test('an unknown slug is a 404 and never reaches Notion', async () => {
   assert.equal(notionCalls.length, 0);
 });
 
+// A slug is a string or nothing. String() used to turn ["deslop"] into
+// "deslop" and count it, and a body of JSON null threw (500). Anything else
+// is no slug, which is the 404 every unknown page gets.
+test('a null body or a non-string slug is a 404 that never reaches Notion', async () => {
+  for (const req of [
+    fakeReq({ method: 'POST', body: 'null', headers: SITE }),
+    copy(5),
+    copy([]),
+    copy(['deslop']),
+    copy({ toString: 'deslop' }),
+    read(['deslop']),
+  ]) {
+    const res = await call(req);
+    assert.equal(res.statusCode, 404, JSON.stringify(req.body ?? req.query));
+    assert.equal(res.body, 'Unknown page.');
+  }
+  const req = fakeReq({ method: 'POST', headers: SITE });
+  const res = fakeRes();
+  const done = handler(req, res);
+  req.emit('data', 'null');
+  req.emit('end');
+  await done;
+  assert.equal(res.statusCode, 404);
+  assert.equal(notionCalls.length, 0);
+});
+
 test('the POST cap: 5 copies a minute per caller, the 6th is 429 and writes nothing', async () => {
   const ip = nextIp();
   for (let i = 0; i < 5; i++) {

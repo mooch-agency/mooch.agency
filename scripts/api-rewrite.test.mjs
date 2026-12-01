@@ -118,6 +118,24 @@ test('empty or over-long text is refused before any upstream call', async () => 
   assert.equal(upstreamCalls, 0);
 });
 
+// A body of JSON null (as a string, or streamed raw) and a text that is not a
+// string used to throw a TypeError on .trim() or on destructuring: a 500.
+test('a null body or a non-string text is a 400, not a crash', async () => {
+  for (const body of ['null', { text: 5 }, { text: [] }, { text: ['hi'] }, { text: {} }]) {
+    const res = await call(post(body));
+    assert.equal(res.statusCode, 400, JSON.stringify(body));
+    assert.equal(res.body, 'Nothing to rewrite.');
+  }
+  const req = post(undefined);
+  const res = fakeRes();
+  const done = handler(req, res);
+  req.emit('data', 'null');
+  req.emit('end');
+  await done;
+  assert.equal(res.statusCode, 400);
+  assert.equal(upstreamCalls, 0);
+});
+
 test('a missing API key answers 500 without calling upstream', async () => {
   delete process.env.OPENAI_API_KEY;
   try {

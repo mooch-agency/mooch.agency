@@ -76,8 +76,10 @@ module.exports = async function handler(req, res) {
   if (!admit) return;
   if (admit.rateLimited) return admit.replyRate();
 
+  // A non-string text (a number, an array) is as empty as a missing one;
+  // calling .trim() on it used to throw, a 500 instead of this 400.
   const { text } = await readBody(req);
-  if (!text || !text.trim()) {
+  if (typeof text !== "string" || !text.trim()) {
     res.statusCode = 400;
     return res.end("Nothing to rewrite.");
   }
