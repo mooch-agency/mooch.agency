@@ -52,9 +52,21 @@ function rowOf(page) {
     email: p.Email?.email || "",
     auditId,
     status: p.Status?.select?.name || "",
+    source: p.Source?.select?.name || "",
   };
 }
 
+// The Leads DB also holds AXBeat report requests (Source: AXBeat, Audit ID
+// axb_...). Those are written by hand, so the runner must never audit one: a
+// coinbase.com address asking for Base's report would otherwise get the
+// website audit of coinbase.com. The axb_ prefix is checked too, so a row whose
+// Source was never set (written before the column existed, or cleared by hand)
+// still cannot slip through.
+export function isAuditLead(row) {
+  return row.source !== "AXBeat" && !String(row.auditId || "").startsWith("axb_");
+}
+
+// Homepage audit leads only; see isAuditLead.
 export async function queryByStatus(status) {
   const rows = [];
   let cursor;
@@ -71,7 +83,11 @@ export async function queryByStatus(status) {
     rows.push(...data.results.map(rowOf));
     cursor = data.has_more ? data.next_cursor : null;
   } while (cursor);
-  return rows;
+  const leads = rows.filter(isAuditLead);
+  if (leads.length < rows.length) {
+    console.error(`(skipped ${rows.length - leads.length} AXBeat row(s) at ${status}: written by hand, never audited)`);
+  }
+  return leads;
 }
 
 export async function setStatus(pageId, status, note) {

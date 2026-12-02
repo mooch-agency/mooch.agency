@@ -121,6 +121,7 @@ test('a replayed idempotency key returns the first row, creating once', async ()
   audit.deps.findLeadByAuditId = async (_ds, auditId) => existing && existing.auditId === auditId ? existing : null;
   audit.deps.notion = async (apiPath, method, body) => {
     created.push({ apiPath, method });
+    assert.equal(body.properties.Source.select.name, 'Homepage audit');
     existing = { id: 'page-1', auditId: body.properties['Audit ID'].rich_text[0].text.content };
     return { id: 'page-1' };
   };
@@ -146,6 +147,7 @@ test('axbeat-lead honours the same key, requiring an Origin as before', async ()
   axbeatLead.deps.findLeadByAuditId = async (_ds, leadId) => existing && existing.leadId === leadId ? existing : null;
   axbeatLead.deps.notion = async (_p, _m, body) => {
     created.push(1);
+    assert.equal(body.properties.Source.select.name, 'AXBeat');
     existing = { id: 'page-2', leadId: body.properties['Audit ID'].rich_text[0].text.content };
     return { id: 'page-2' };
   };

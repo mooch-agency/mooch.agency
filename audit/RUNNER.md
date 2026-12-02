@@ -7,6 +7,10 @@ no polling. Story 16 on the [v1 audit ticket](https://app.notion.com/p/9890fd90a
 Two human flips gate every report: **run** (New → Approved, by Natalie) and **send**
 (Ready for review → Send, by whoever reviewed the PDF). Nothing leaves without both.
 
+The Leads DB also holds AXBeat report requests (**Source: AXBeat**, Audit ID `axb_…`).
+Those are written by hand, never Approved, and `leads.mjs` drops them from every
+`list` and batch run, so this runbook only ever sees **Source: Homepage audit** rows.
+
 ## Status flow
 
 ```

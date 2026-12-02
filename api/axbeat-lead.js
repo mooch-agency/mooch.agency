@@ -6,8 +6,9 @@
 // never reaches this endpoint. This writes one row to the same Notion "Inbound
 // Audit Leads" DB the homepage audit band uses (Status: New, Reviewer:
 // Natalie), so both inbound routes land in one review queue rather than two.
-// The report itself is written and sent by a human afterwards; nothing runs
-// here.
+// Source: AXBeat marks the row as this form's, so nobody mistakes it for a
+// homepage audit and the audit batch never runs it. The report itself is
+// written and sent by a human afterwards; nothing runs here.
 //
 // Admission (method, kill switch, origin, per-IP rate caps) goes through
 // api/_guard.js; the Notion write goes through api/_notion.js (real timeout:
@@ -146,6 +147,9 @@ async function createLeadRow({ email, domain, leadId }) {
       "Coverage note": {
         rich_text: [{ text: { content: "AXBeat: full report request" } }],
       },
+      // Tells this row apart from a homepage audit lead in the shared DB. The
+      // audit batch skips AXBeat rows: the report is written by hand.
+      Source: { select: { name: "AXBeat" } },
       Status: { select: { name: "New" } },
       Reviewer: { people: [{ id: NATALIE_USER_ID }] },
     },
