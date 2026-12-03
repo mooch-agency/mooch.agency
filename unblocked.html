@@ -7,24 +7,24 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
-<meta name="description" content="Type a headline, get a banner. Unblocked turns any text into a composition of blockquote bars, and the same words always make the same one.">
+<meta name="description" content="Type a headline, get a banner. Unblocked spells your words in braille dots on a pastel ground, and the same words always make the same one.">
 <link rel="canonical" href="https://mooch.agency/unblocked">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mooch.agency/unblocked">
 <meta property="og:title" content="Unblocked. Generative banners by Mooch">
-<meta property="og:description" content="Type a headline, get a banner. Any text becomes a composition of blockquote bars, and the same words always make the same one.">
+<meta property="og:description" content="Type a headline, get a banner. Your words become braille dots on a pastel ground, and the same words always make the same one.">
 <meta property="og:image" content="https://mooch.agency/og-unblocked.png?v=aae7e8ea">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Unblocked. Type a headline, get a banner. Same words, same banner, every time.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Unblocked. Generative banners by Mooch">
-<meta name="twitter:description" content="Type a headline, get a banner. Any text becomes a composition of blockquote bars, and the same words always make the same one.">
+<meta name="twitter:description" content="Type a headline, get a banner. Your words become braille dots on a pastel ground, and the same words always make the same one.">
 <meta name="twitter:image" content="https://mooch.agency/og-unblocked.png?v=aae7e8ea">
 <meta name="twitter:image:alt" content="Unblocked. Type a headline, get a banner. Same words, same banner, every time.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/motion.css">
 <link rel="stylesheet" href="/ui.css">
@@ -155,13 +155,17 @@
   /* ───────── Stage: the banner and the words that seed it ─────────
      No entrance on the stage: the banner is the page, so it is simply there,
      and a blur settle over a canvas this size is costly on phones. */
-  .stage { padding: 12px var(--gutter) 0; }
+  /* --ar is the banner's own width over height (set by the script from
+     the chosen size; Bars is always 16:9). The canvas keeps that shape and
+     never grows taller than --art-max-h, centred in the column. */
+  .stage { --ar: 16 / 9; --art-max-h: 56dvh; padding: 12px var(--gutter) 0; }
   .stage-inner { width: 100%; }
   #art {
     display: block;
-    width: 100%;
+    width: min(100%, calc(var(--art-max-h) * var(--ar)));
     height: auto;
-    aspect-ratio: 16 / 9;
+    margin-inline: auto;
+    aspect-ratio: var(--ar);
     background: var(--paper);
     box-shadow: var(--shadow-border);
   }
@@ -248,6 +252,9 @@
     padding: 14px var(--gutter) calc(12px + env(safe-area-inset-bottom));
   }
   .controls { display: grid; gap: 6px; }
+  /* Each style's controls sit straight in the .controls grid. */
+  .group { display: contents; }
+  [hidden] { display: none !important; }
 
   /* Phones: label, control and value share one row. The panel column restacks
      them (see the desktop block). */
@@ -262,6 +269,8 @@
   .field > .label { grid-area: label; }
   .field > .ctl { grid-area: control; }
   .field > .trail { grid-area: trail; justify-self: end; }
+  /* A control with no trailing value takes the trail's room too. */
+  .field:not(:has(.trail)) > .ctl { grid-column: control-start / trail-end; }
 
   /* Clusters: a segmented control. The black pill slides under the chosen
      number, with :has() telling it which one. */
@@ -310,6 +319,88 @@
     .seg::before { display: none; }
     .seg input:checked + span { background: var(--black); }
   }
+
+  /* Style: the same sliding pill, two ways. */
+  .seg-style { grid-template-columns: repeat(2, 1fr); --i: 0; }
+  .seg-style::before { width: calc((100% - 6px) / 2); }
+  .seg-style:has(input[value="v1"]:checked) { --i: 1; }
+  @supports not selector(:has(*)) {
+    .seg-style input:checked + span { background: var(--black); }
+  }
+
+  /* Label, size and pixels: quiet pills with the shadow border. 16px text,
+     so iOS never zooms in on focus. */
+  .text-in, .select, .wh input {
+    display: block;
+    width: 100%;
+    height: 36px;
+    padding: 0 14px;
+    font-family: var(--sans);
+    font-size: 16px;
+    color: var(--ink);
+    background: var(--paper);
+    border: 0;
+    border-radius: 999px;
+    box-shadow: var(--shadow-border);
+    transition: box-shadow var(--t-deliver) var(--ease-deliver);
+  }
+  .text-in::placeholder { color: var(--muted); opacity: 1; }
+  .text-in:hover, .select:hover, .wh input:hover { box-shadow: var(--shadow-border-hover); }
+  .text-in:focus-visible, .select:focus-visible, .wh input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .select-wrap { position: relative; display: block; }
+  .select { appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer; }
+  .select-wrap::after {
+    content: '';
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    margin-top: -6px;
+    border-right: 1.5px solid var(--ink);
+    border-bottom: 1.5px solid var(--ink);
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+  .wh { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  .wh input { flex: 1 1 0; min-width: 0; font-variant-numeric: tabular-nums; }
+
+  /* Ground: Auto (the colour the headline picked) and the six grounds, as
+     dots. The chosen one gets a black ring. */
+  .swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .swatch { position: relative; display: inline-flex; cursor: pointer; }
+  .swatch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .swatch > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    transition: box-shadow var(--t-deliver) var(--ease-deliver);
+  }
+  .swatch-auto > span {
+    padding: 0 12px 0 5px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: var(--ink);
+    box-shadow: var(--shadow-border);
+  }
+  .swatch:hover > span { box-shadow: var(--shadow-border-hover); }
+  .swatch input:checked + span { box-shadow: 0 0 0 2px var(--black); }
+  .swatch input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--sw, var(--paper));
+    box-shadow: var(--outline-image);
+  }
+
+  .check { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; font-size: 15px; color: var(--ink); cursor: pointer; }
+  .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--black); cursor: pointer; }
 
   /* Sliders. The thumb is a bar, the same mark the banners are made of. */
   .range {
@@ -385,6 +476,8 @@
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
   .actions .pill { flex: 1 1 auto; }
   .actions .ghost { flex: none; }
+  /* Three buttons share the panel's row in Braille: the 2x one is short. */
+  #download-2x { padding-left: 16px; padding-right: 16px; }
   .spec {
     display: none;
     flex-basis: 100%;
@@ -455,6 +548,8 @@
       --stage-pad: clamp(20px, 3vw, 48px);
       /* Everything under the banner: gap, seed label row, the two-line seed. */
       --seed-block: calc(10px + 2px + 40px + var(--seed-h));
+      /* The seed field stays readable under a tall, narrow banner. */
+      --seed-min-w: 360px;
     }
     .topbar { display: grid; }
     .app {
@@ -484,8 +579,9 @@
       min-height: 0;
       padding: var(--top-pad) var(--stage-pad) var(--stage-pad);
       border-right: 1px solid var(--hairline);
+      --art-max-h: calc(100cqh - var(--seed-block));
     }
-    .stage-inner { width: min(100cqw, calc((100cqh - var(--seed-block)) * 16 / 9), 1320px); }
+    .stage-inner { width: min(100cqw, max(calc(var(--art-max-h) * var(--ar)), var(--seed-min-w)), 1320px); }
     .step { height: 40px; }
 
     .panel { grid-area: panel; min-height: 0; overflow-y: auto; padding: var(--top-pad) var(--panel-pad) 22px; }
@@ -497,6 +593,7 @@
       min-height: 0;
     }
     .seg { height: 40px; }
+    .text-in, .select, .wh input { height: 40px; }
     .range { height: 28px; }
     .actions { margin-top: clamp(20px, 4vh, 36px); }
     .spec { display: block; }
@@ -510,7 +607,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .seg::before, .seg span, .step, .range::-webkit-slider-thumb { transition: none; }
+    .seg::before, .seg span, .step, .range::-webkit-slider-thumb, .swatch > span { transition: none; }
   }
 </style>
 </head>
@@ -518,7 +615,7 @@
 
 <header class="topbar">
   <div class="crumb"><a href="/">Mooch</a><span class="sep" aria-hidden="true">/</span><span>Unblocked</span></div>
-  <div>Algorithm 1</div>
+  <div id="algorithm">Algorithm 2</div>
 </header>
 
 <main class="app">
@@ -530,14 +627,14 @@
     <a class="story reveal d2" href="https://moochagency.substack.com/p/unblockedbymooch" target="_blank" rel="noopener" data-event="unblocked_learn_more">How we made it <span class="arrow" aria-hidden="true">&#8599;</span></a>
   </section>
 
-  <section class="stage" aria-label="Banner">
+  <section class="stage" id="stage" aria-label="Banner">
     <div class="stage-inner">
       <canvas id="art" width="1920" height="1080" role="img" aria-label="Generated banner"></canvas>
       <noscript><p class="noscript">Unblocked draws each banner in your browser, so it needs JavaScript switched on.</p></noscript>
       <div class="seed-wrap">
-        <label class="label" for="seed">Seed</label>
-        <textarea class="seed" id="seed" rows="1" maxlength="200" spellcheck="false" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="Type a headline">How we accidentally became generative artists</textarea>
-        <div class="stepper" role="group" aria-label="Variation">
+        <label class="label" for="seed" id="seed-label">Headline</label>
+        <textarea class="seed" id="seed" rows="1" maxlength="200" spellcheck="false" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="Type a headline">Decide slow</textarea>
+        <div class="stepper" id="stepper" role="group" aria-label="Variation" hidden>
           <button type="button" class="step" id="prev" aria-label="Previous variation" title="Previous variation (&larr;)">&lsaquo;</button>
           <output class="no" id="variation" aria-live="polite">N&deg; 1</output>
           <button type="button" class="step" id="next" aria-label="Next variation" title="Next variation (&rarr;)">&rsaquo;</button>
@@ -546,36 +643,93 @@
     </div>
   </section>
 
-  <section class="panel reveal d3" aria-label="Shape and download">
+  <section class="panel reveal d3" aria-label="Style, shape and download">
     <div class="controls">
       <div class="field">
-        <span class="label" id="clusters-label">Clusters</span>
-        <div class="seg ctl" role="radiogroup" aria-labelledby="clusters-label">
-          <label><input type="radio" name="clusters" value="1"><span>1</span></label>
-          <label><input type="radio" name="clusters" value="2" checked><span>2</span></label>
-          <label><input type="radio" name="clusters" value="3"><span>3</span></label>
-          <label><input type="radio" name="clusters" value="4"><span>4</span></label>
-          <label><input type="radio" name="clusters" value="5"><span>5</span></label>
-          <label><input type="radio" name="clusters" value="6"><span>6</span></label>
+        <span class="label" id="style-label">Style</span>
+        <div class="seg seg-style ctl" role="radiogroup" aria-labelledby="style-label">
+          <label><input type="radio" name="style" value="v2" checked><span>Braille</span></label>
+          <label><input type="radio" name="style" value="v1"><span>Bars</span></label>
         </div>
-        <button type="button" class="text-btn trail" id="reset" aria-disabled="true" aria-label="Reset clusters, scale and darkness">Reset</button>
       </div>
-      <div class="field">
-        <label class="label" for="scale">Scale</label>
-        <input class="range ctl" type="range" id="scale" min="0.6" max="4" step="0.1" value="2">
-        <output class="val trail" id="scale-out" for="scale">2.0&times;</output>
+
+      <!-- Braille (v2): the headline in braille dots, words laid on top. -->
+      <div class="group" id="v2-controls">
+        <div class="field">
+          <label class="label" for="tag">Label</label>
+          <input class="text-in ctl" type="text" id="tag" maxlength="17" value="Essay" placeholder="None" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label class="label" for="size">Size</label>
+          <span class="select-wrap ctl">
+            <select class="select" id="size">
+              <option value="linkedin">LinkedIn, 1920 &times; 1080</option>
+              <option value="substack">Substack, 1456 &times; 1048</option>
+              <option value="x">X Articles, 2000 &times; 800</option>
+              <option value="square">Square, 1080 &times; 1080</option>
+              <option value="instagram">Instagram post, 1080 &times; 1350</option>
+              <option value="custom">Your own size</option>
+            </select>
+          </span>
+        </div>
+        <div class="field" id="custom-size" hidden>
+          <span class="label" id="wh-label">Pixels</span>
+          <div class="wh ctl" role="group" aria-labelledby="wh-label">
+            <input type="number" id="w" min="320" max="4000" step="1" value="1920" inputmode="numeric" aria-label="Width in pixels">
+            <span aria-hidden="true">&times;</span>
+            <input type="number" id="h" min="320" max="4000" step="1" value="1080" inputmode="numeric" aria-label="Height in pixels">
+          </div>
+        </div>
+        <div class="field">
+          <span class="label" id="ground-label">Ground</span>
+          <div class="swatches ctl" id="grounds" role="radiogroup" aria-labelledby="ground-label">
+            <label class="swatch swatch-auto"><input type="radio" name="ground" value="seed" checked><span><span class="dot" aria-hidden="true"></span>Auto<span class="visually-hidden" id="auto-ground">, picked by the headline</span></span></label>
+            <label class="swatch"><input type="radio" name="ground" value="purple"><span><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Purple</span></span></label>
+            <label class="swatch"><input type="radio" name="ground" value="beige"><span><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Orangey beige</span></span></label>
+            <label class="swatch"><input type="radio" name="ground" value="teal"><span><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Teal</span></span></label>
+            <label class="swatch"><input type="radio" name="ground" value="blue"><span><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Blue</span></span></label>
+            <label class="swatch"><input type="radio" name="ground" value="white"><span><span class="dot" aria-hidden="true"></span><span class="visually-hidden">White</span></span></label>
+            <label class="swatch"><input type="radio" name="ground" value="black"><span><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Black</span></span></label>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">Text</span>
+          <label class="check ctl"><input type="checkbox" id="words" checked> Show the words</label>
+        </div>
       </div>
-      <div class="field">
-        <label class="label" for="darkness">Darkness</label>
-        <input class="range ctl" type="range" id="darkness" min="0.5" max="1" step="0.05" value="0.9">
-        <output class="val trail" id="darkness-out" for="darkness">90%</output>
+
+      <!-- Bars (v1): the original blockquote bars, unchanged. -->
+      <div class="group" id="v1-controls" hidden>
+        <div class="field">
+          <span class="label" id="clusters-label">Clusters</span>
+          <div class="seg ctl" role="radiogroup" aria-labelledby="clusters-label">
+            <label><input type="radio" name="clusters" value="1"><span>1</span></label>
+            <label><input type="radio" name="clusters" value="2" checked><span>2</span></label>
+            <label><input type="radio" name="clusters" value="3"><span>3</span></label>
+            <label><input type="radio" name="clusters" value="4"><span>4</span></label>
+            <label><input type="radio" name="clusters" value="5"><span>5</span></label>
+            <label><input type="radio" name="clusters" value="6"><span>6</span></label>
+          </div>
+          <button type="button" class="text-btn trail" id="reset" aria-disabled="true" aria-label="Reset clusters, scale and darkness">Reset</button>
+        </div>
+        <div class="field">
+          <label class="label" for="scale">Scale</label>
+          <input class="range ctl" type="range" id="scale" min="0.6" max="4" step="0.1" value="2">
+          <output class="val trail" id="scale-out" for="scale">2.0&times;</output>
+        </div>
+        <div class="field">
+          <label class="label" for="darkness">Darkness</label>
+          <input class="range ctl" type="range" id="darkness" min="0.5" max="1" step="0.05" value="0.9">
+          <output class="val trail" id="darkness-out" for="darkness">90%</output>
+        </div>
       </div>
     </div>
 
     <div class="actions">
       <button type="button" class="pill" id="download">Download PNG</button>
+      <button type="button" class="ghost" id="download-2x" aria-label="Download PNG at 2x">2x</button>
       <button type="button" class="ghost" id="copy">Copy link</button>
-      <p class="spec">1920 &times; 1080 PNG</p>
+      <p class="spec" id="spec">1920 &times; 1080 PNG</p>
     </div>
 
     <div class="foot">
@@ -589,8 +743,8 @@
 
 <!-- Vercel Web Analytics and Speed Insights. analytics.js injects both,
      unless this browser has opted out via ?notrack=1; see analytics.js.
-     A shared link carries its seed in the query string, which can be
-     someone's unpublished headline, so both report the bare path only. -->
+     A shared link carries its seed and label in the query string, which can
+     be someone's unpublished headline, so both report the bare path only. -->
 <script>
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
@@ -602,6 +756,8 @@
 </script>
 <script defer src="/analytics.js"></script>
 
+<!-- Braille (v2): the generator, pure layout plus draw(). Classic script, so it runs before the page script below. -->
+<script src="/unblocked-braille.js"></script>
 <script>
 (function () {
   'use strict';
@@ -760,24 +916,49 @@
   }
 
   /* ── State ─────────────────────────────────────────────────────────────
-     A banner is its seed text, a variation number and three shape settings.
-     Variation 1 is the text on its own, so every seed from the original
-     tool (text or number) still makes its original banner; later variations
-     hash the text with "#n". With no text, the variation number is the
-     seed, which is how the old numeric seeds worked. Spaces at either end
-     don't count, so a pasted headline matches a typed one. */
+     A banner is a style and that style's inputs. Braille (v2, drawn by
+     unblocked-braille.js) is the default. Bars (v1, paint() above) stays so
+     every banner it ever made still renders: its seed text, a variation
+     number and three shape settings. Variation 1 is the text on its own, so
+     every seed from the original tool (text or number) still makes its
+     original banner; later variations hash the text with "#n". With no
+     text, the variation number is the seed, which is how the old numeric
+     seeds worked. Spaces at either end don't count, so a pasted headline
+     matches a typed one. The headline field is shared: switching style
+     keeps your words, and untouched default words swap for the other
+     style's default. */
+  var B = window.UnblockedBraille;
   var DEFAULTS = { text: 'How we accidentally became generative artists', n: 1, clusters: 2, scale: 2, darkness: 0.9 };
+  var V2 = { text: 'Decide slow', label: 'Essay', size: 'linkedin', ground: 'seed', words: true };
   var MAX_N = 999999;
+  var V1_PARAMS = ['seed', 'n', 'clusters', 'scale', 'darkness'];
 
   function snap(v, lo, hi, per) { return Math.round(Math.min(hi, Math.max(lo, v)) * per) / per; }
+  function side(v) { return Math.min(B.MAX_SIDE, Math.max(B.MIN_SIDE, Math.round(v))); }
+  function presetOf(key) { return B.PRESETS.filter(function (p) { return p.key === key; })[0]; }
+  function defaultText(style) { return style === 'v1' ? DEFAULTS.text : V2.text; }
+
+  /* Which style a link opens. No link v1 ever copied says style=, and one
+     that changed only the words is a bare ?seed=, so a link carrying any v1
+     parameter and no style= is an old v1 link and opens v1 exactly as it
+     always did. Every link copied from now on names its style, and the bare
+     address opens Braille. */
+  function styleOf(q) {
+    var s = q.get('style');
+    if (s === 'v1' || s === 'v2') return s;
+    return V1_PARAMS.some(function (k) { return q.has(k); }) ? 'v1' : 'v2';
+  }
 
   function fromUrl() {
     var s = {
-      text: DEFAULTS.text, n: DEFAULTS.n,
-      clusters: DEFAULTS.clusters, scale: DEFAULTS.scale, darkness: DEFAULTS.darkness
+      style: 'v2', text: V2.text, n: DEFAULTS.n,
+      clusters: DEFAULTS.clusters, scale: DEFAULTS.scale, darkness: DEFAULTS.darkness,
+      label: V2.label, size: V2.size, w: 1920, h: 1080, ground: V2.ground, words: V2.words
     };
     try {
       var q = new URLSearchParams(location.search);
+      s.style = styleOf(q);
+      s.text = defaultText(s.style);
       if (q.has('seed')) s.text = q.get('seed').slice(0, 200);
       var n = parseInt(q.get('n'), 10);
       if (n >= 1) s.n = Math.min(n, MAX_N);
@@ -787,7 +968,19 @@
       if (isFinite(sc)) s.scale = snap(sc, 0.6, 4, 10);
       var dk = parseFloat(q.get('darkness'));
       if (isFinite(dk)) s.darkness = snap(dk, 0.5, 1, 20);
+      if (q.has('label')) s.label = q.get('label').slice(0, 17);
+      // size: a preset key, or WxH (clamped; a WxH that is a preset is that preset).
+      var z = q.get('size') || '', m = /^(\d{1,5})x(\d{1,5})$/.exec(z);
+      if (presetOf(z)) s.size = z;
+      else if (m) {
+        s.w = side(+m[1]); s.h = side(+m[2]); s.size = 'custom';
+        B.PRESETS.forEach(function (p) { if (p.w === s.w && p.h === s.h) s.size = p.key; });
+      }
+      if (B.GROUNDS[q.get('ground')]) s.ground = q.get('ground');
+      if (q.get('text') === '0') s.words = false;
     } catch (e) { /* a malformed link falls back to the defaults */ }
+    var p = presetOf(s.size);
+    if (p) { s.w = p.w; s.h = p.h; }
     return s;
   }
 
@@ -802,6 +995,7 @@
   function atDefaultShape() {
     return state.clusters === DEFAULTS.clusters && state.scale === DEFAULTS.scale && state.darkness === DEFAULTS.darkness;
   }
+  function frame() { return state.style === 'v1' ? { w: W, h: H } : { w: state.w, h: state.h }; }
 
   /* ── Elements ── */
   var $ = function (id) { return document.getElementById(id); };
@@ -809,43 +1003,89 @@
   var ctx = art.getContext('2d', { willReadFrequently: true });
   var seed = $('seed'), prev = $('prev'), next = $('next'), variation = $('variation');
   var scale = $('scale'), darkness = $('darkness'), scaleOut = $('scale-out'), darkOut = $('darkness-out');
-  var reset = $('reset'), download = $('download'), copy = $('copy'), status = $('status');
+  var reset = $('reset'), download = $('download'), download2x = $('download-2x'), copy = $('copy'), status = $('status');
   var radios = Array.prototype.slice.call(document.querySelectorAll('input[name="clusters"]'));
+  var styleRadios = Array.prototype.slice.call(document.querySelectorAll('input[name="style"]'));
+  var groundRadios = Array.prototype.slice.call(document.querySelectorAll('input[name="ground"]'));
+  var tag = $('tag'), size = $('size'), wIn = $('w'), hIn = $('h'), words = $('words');
 
   /* ── Analytics: guarded, so a blocked script never throws into the page.
-     The seed text is never sent. */
+     The seed text and the label are never sent. */
   function track(name, data) {
     try { if (window.va) window.va('event', data ? { name: name, data: data } : { name: name }); } catch (e) {}
   }
-  function shapeData() {
-    return { clusters: state.clusters, scale: state.scale, darkness: state.darkness, variation: state.n, own_seed: seedText() !== DEFAULTS.text };
+  function eventData(extra) {
+    var d = state.style === 'v1'
+      ? { style: 'v1', clusters: state.clusters, scale: state.scale, darkness: state.darkness, variation: state.n }
+      : { style: 'v2', size: state.size, ground: state.ground, text: state.words, label: state.label.trim() !== '' };
+    d.own_seed = seedText() !== defaultText(state.style);
+    return Object.assign(d, extra || {});
   }
   var played = false;
   function play(via) {
     if (played) return;
     played = true;
-    track('unblocked_play', { via: via });
+    track('unblocked_play', { via: via, style: state.style });
   }
 
-  /* ── Drawing: at most once a frame, however fast the input arrives ── */
-  var pending = true;
-  function draw() {
+  /* ── Drawing: at most once a frame, however fast the input arrives ──
+     Bars paint synchronously. Braille waits for its fonts (the exact
+     characters of this headline and label), so the canvas never catches a
+     fallback face; a newer draw supersedes one still waiting. */
+  var measure = B.measurer(document.createElement('canvas').getContext('2d'));
+  var latest = null, drawn = Promise.resolve(), generation = 0;
+
+  function drawV1() {
+    if (art.width !== W || art.height !== H) { art.width = W; art.height = H; }
     paint(ctx, seedString(), state);
     var t = seedText();
     art.setAttribute('aria-label',
       'Banner seeded by ' + (t ? '“' + t + '”' : 'the number ' + state.n) +
       (t && state.n > 1 ? ', variation ' + state.n : '') + ': ' +
       state.clusters + (state.clusters === 1 ? ' cluster' : ' clusters') + ' of vertical bars.');
+    art.setAttribute('aria-busy', 'false');
   }
+  function v2Input() {
+    return { headline: state.text, label: state.label, W: state.w, H: state.h, ground: state.ground, text: state.words };
+  }
+  function fontsFor(inp) {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    return Promise.all(B.fontFaces(inp).map(function (f) { return document.fonts.load(f.font, f.text); }))
+      .catch(function () { /* offline: draw with what the browser has */ });
+  }
+  function drawV2() {
+    var g = ++generation, inp = v2Input();
+    art.setAttribute('aria-busy', 'true');
+    return fontsFor(inp).then(function () {
+      if (g !== generation || state.style !== 'v2') return;
+      var L = B.layout(inp, measure);
+      if (art.width !== L.W || art.height !== L.H) { art.width = L.W; art.height = L.H; }
+      B.draw(ctx, L);
+      latest = L;
+      var gName = B.GROUNDS[L.ground].name.toLowerCase();
+      art.setAttribute('aria-label', 'Banner: “' + B.seedOf(state.text) + '” spelled in braille dots on a ' + gName + ' ground' +
+        (L.text ? ', with the headline' + (L.text.label ? ', the label' : '') + ' and mooch.agency on top.' : '.'));
+      $('auto-ground').textContent = ', ' + B.GROUNDS[L.art.seedGround].name.toLowerCase() + ', picked by the headline';
+      document.querySelector('.swatch-auto .dot').style.setProperty('--sw', B.GROUNDS[L.art.seedGround].bg);
+      art.setAttribute('aria-busy', 'false');
+    });
+  }
+  function draw() {
+    generation++;
+    if (state.style === 'v1') { drawV1(); drawn = Promise.resolve(); }
+    else drawn = drawV2();
+  }
+  var pending = true;
   function schedule() {
     if (pending) return;
     pending = true;
     requestAnimationFrame(flush);
   }
   function flush() {
-    if (!pending) return;
+    if (!pending) return drawn;
     pending = false;
     draw();
+    return drawn;
   }
 
   /* ── Controls ── */
@@ -870,6 +1110,34 @@
     scale.value = String(state.scale);
     darkness.value = String(state.darkness);
     syncReadouts();
+  }
+  // The frame: the canvas keeps the banner's own aspect ratio, and the
+  // spec line and the 2x button say what you will get.
+  function syncFrame() {
+    var f = frame();
+    $('stage').style.setProperty('--ar', String(f.w / f.h));
+    $('spec').textContent = f.w + ' × ' + f.h + ' PNG';
+    download2x.setAttribute('aria-label', 'Download PNG at 2x, ' + 2 * f.w + ' × ' + 2 * f.h);
+    $('custom-size').hidden = state.size !== 'custom';
+  }
+  function syncV2() {
+    tag.value = state.label;
+    size.value = state.size;
+    wIn.value = String(state.w);
+    hIn.value = String(state.h);
+    words.checked = state.words;
+    groundRadios.forEach(function (r) { r.checked = r.value === state.ground; });
+  }
+  function syncStyle() {
+    var v1 = state.style === 'v1';
+    styleRadios.forEach(function (r) { r.checked = r.value === state.style; });
+    $('v1-controls').hidden = !v1;
+    $('v2-controls').hidden = v1;
+    $('stepper').hidden = !v1;
+    download2x.hidden = v1;
+    $('seed-label').textContent = v1 ? 'Seed' : 'Headline';
+    $('algorithm').textContent = v1 ? 'Algorithm 1' : 'Algorithm 2';
+    syncFrame();
   }
 
   // The seed box hugs its words for one or two lines, so the bar beside it
@@ -914,6 +1182,22 @@
   prev.addEventListener('click', function () { step(-1); });
   next.addEventListener('click', function () { step(1); });
 
+  styleRadios.forEach(function (r) {
+    r.addEventListener('change', function () {
+      if (!r.checked || r.value === state.style) return;
+      if (seedText() === defaultText(state.style)) {
+        state.text = defaultText(r.value);
+        seed.value = state.text;
+      }
+      state.style = r.value;
+      syncStyle();
+      fitSeed();
+      schedule();
+      track('unblocked_style', { style: state.style });
+      play('style');
+    });
+  });
+
   radios.forEach(function (r) {
     r.addEventListener('change', function () {
       if (!r.checked) return;
@@ -945,9 +1229,51 @@
     schedule();
   });
 
-  // Arrow keys step through variations whenever they aren't already moving
-  // a caret, a slider or the cluster picker.
+  tag.addEventListener('input', function () {
+    state.label = tag.value;
+    schedule();
+    play('label');
+  });
+  size.addEventListener('change', function () {
+    state.size = size.value;
+    var p = presetOf(state.size);
+    if (p) { state.w = p.w; state.h = p.h; }
+    syncV2();
+    syncFrame();
+    schedule();
+    play('size');
+  });
+  // Your own size: draws as you type (clamped to 320 to 4000), and the
+  // field shows the clamped number once you leave it.
+  [wIn, hIn].forEach(function (el) {
+    el.addEventListener('input', function () {
+      var v = parseFloat(el.value);
+      if (!isFinite(v)) return;
+      state[el === wIn ? 'w' : 'h'] = side(v);
+      syncFrame();
+      schedule();
+      play('size');
+    });
+    el.addEventListener('change', function () { el.value = String(el === wIn ? state.w : state.h); });
+  });
+  groundRadios.forEach(function (r) {
+    r.addEventListener('change', function () {
+      if (!r.checked) return;
+      state.ground = r.value;
+      schedule();
+      play('ground');
+    });
+  });
+  words.addEventListener('change', function () {
+    state.words = words.checked;
+    schedule();
+    play('text');
+  });
+
+  // Arrow keys step through Bars variations whenever they aren't already
+  // moving a caret, a slider or a picker.
   document.addEventListener('keydown', function (e) {
+    if (state.style !== 'v1') return;
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     var t = e.target;
@@ -968,10 +1294,13 @@
     clearTimeout(btn._t);
     btn._t = setTimeout(function () { btn.textContent = label; }, 1600);
   }
-  function filename() {
+  function filename(res) {
     var t = seedText();
     var slug = t.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
       .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
+    if (state.style === 'v2') {
+      return 'unblocked-' + (slug || 'mooch') + '-' + state.w + 'x' + state.h + (res === 2 ? '@2x' : '') + '.png';
+    }
     if (!t) slug = String(state.n);
     else if (state.n > 1) slug += (slug ? '-' : '') + state.n;
     return 'unblocked' + (slug ? '-' + slug : '') + '.png';
@@ -984,39 +1313,64 @@
     a.click();
     a.remove();
   }
+  function saveBlob(canvas, name, btn) {
+    canvas.toBlob(function (blob) {
+      if (!blob) return;
+      var url = URL.createObjectURL(blob);
+      save(url, name);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      confirmOn(btn, 'Downloaded');
+      say('Downloaded ' + name);
+    }, 'image/png');
+  }
 
+  // Bars saves the canvas on screen, as it always has. Braille renders the
+  // PNG afresh at 1x or 2x from the same layout, so 2x is the same design at
+  // double the pixels, never an upscale.
+  function downloadV2(res, btn) {
+    flush().then(function () {
+      if (!latest) return;
+      var c = document.createElement('canvas');
+      c.width = latest.W * res;
+      c.height = latest.H * res;
+      B.draw(c.getContext('2d', { willReadFrequently: true }), latest, { scale: res });
+      saveBlob(c, filename(res), btn);
+    });
+    track('unblocked_download', eventData({ resolution: res }));
+  }
   download.addEventListener('click', function () {
+    if (state.style === 'v2') return downloadV2(1, download);
     flush();
     var name = filename();
-    var done = function () {
+    if (art.toBlob) saveBlob(art, name, download);
+    else {
+      save(art.toDataURL('image/png'), name);
       confirmOn(download, 'Downloaded');
       say('Downloaded ' + name);
-    };
-    if (art.toBlob) {
-      art.toBlob(function (blob) {
-        if (!blob) return;
-        var url = URL.createObjectURL(blob);
-        save(url, name);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-        done();
-      }, 'image/png');
-    } else {
-      save(art.toDataURL('image/png'), name);
-      done();
     }
-    track('unblocked_download', shapeData());
+    track('unblocked_download', eventData());
   });
+  download2x.addEventListener('click', function () { downloadV2(2, download2x); });
 
   function shareUrl() {
     var q = new URLSearchParams();
     var t = seedText();
-    if (t !== DEFAULTS.text) q.set('seed', t);
-    if (state.n !== DEFAULTS.n) q.set('n', String(state.n));
-    if (state.clusters !== DEFAULTS.clusters) q.set('clusters', String(state.clusters));
-    if (state.scale !== DEFAULTS.scale) q.set('scale', state.scale.toFixed(1));
-    if (state.darkness !== DEFAULTS.darkness) q.set('darkness', state.darkness.toFixed(2));
-    var qs = q.toString();
-    return location.origin + location.pathname + (qs ? '?' + qs : '');
+    q.set('style', state.style);
+    if (state.style === 'v1') {
+      if (t !== DEFAULTS.text) q.set('seed', t);
+      if (state.n !== DEFAULTS.n) q.set('n', String(state.n));
+      if (state.clusters !== DEFAULTS.clusters) q.set('clusters', String(state.clusters));
+      if (state.scale !== DEFAULTS.scale) q.set('scale', state.scale.toFixed(1));
+      if (state.darkness !== DEFAULTS.darkness) q.set('darkness', state.darkness.toFixed(2));
+    } else {
+      if (t !== V2.text) q.set('seed', t);
+      if (state.label !== V2.label) q.set('label', state.label);
+      if (state.size === 'custom') q.set('size', state.w + 'x' + state.h);
+      else if (state.size !== V2.size) q.set('size', state.size);
+      if (state.ground !== V2.ground) q.set('ground', state.ground);
+      if (!state.words) q.set('text', '0');
+    }
+    return location.origin + location.pathname + '?' + q.toString();
   }
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
@@ -1042,19 +1396,25 @@
       confirmOn(copy, 'Copy failed');
       say('Could not copy. The link is ' + url);
     });
-    track('unblocked_copy_link', shapeData());
+    track('unblocked_copy_link', eventData());
   });
 
   // Outbound links carry their event name in data-event.
   document.addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('a[data-event]') : null;
-    if (el) track(el.getAttribute('data-event'));
+    if (el) track(el.getAttribute('data-event'), { style: state.style });
   });
 
   /* ── First paint ──
      The banner paints just after the page's first frame, so the words and
      controls never wait on it. Download flushes it first if you are quicker. */
+  B.GROUND_KEYS.forEach(function (k) {
+    var dot = document.querySelector('input[name="ground"][value="' + k + '"] + span .dot');
+    if (dot) dot.style.setProperty('--sw', B.GROUNDS[k].bg);
+  });
   syncShape();
+  syncV2();
+  syncStyle();
   fitSeed();
   requestAnimationFrame(function () { setTimeout(flush, 0); });
 

@@ -1,0 +1,465 @@
+/* global document, window, CanvasRenderingContext2D, requestAnimationFrame */
+// /unblocked: the v2 (Braille) generator checked on rendered pixels, plus the
+// page around it and a byte-for-byte guard on v1 (Bars).
+//
+// The matrix renders each case in the page with the shipped generator
+// (window.UnblockedBraille) on offscreen canvases, then measures pixels:
+//   gaps     ink edge to the nearest visible dot, left vs right, and cap top
+//            and baseline to the nearest dot above vs below, within 1px
+//   cuts     no dot or ring part covered by a plate
+//   orphans  never one word alone on the last line
+//   contrast 4.5:1 or better, sampled from the rendered glyphs and ground
+//   centre   the headline centre within 1px of the frame centre, both axes
+//   overlay  text off vs on identical outside the plates
+// then size invariance, determinism and 2x. Run it on its own with
+//   pnpm exec playwright test e2e/unblocked.spec.mjs
+// and set UNBLOCKED_REPORT=<file> to write every measurement as JSON.
+//
+// Unlike tools.spec.mjs this lets Google Fonts through: the banner is drawn
+// in Instrument Serif and IBM Plex Mono, and a font check without the fonts
+// would be no check. Everything else off-site is still aborted.
+
+import { test, expect } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+
+const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
+// The commit that shipped v1 at /unblocked. Bars must still paint exactly
+// what it painted: same seeds, same pixels.
+const V1_BASE = '9d12f356eef66acbb6f43b6a7f32f4516cecbba9';
+
+const SIZES = {
+  linkedin: [1920, 1080], substack: [1456, 1048], x: [2000, 800], square: [1080, 1080], instagram: [1080, 1350],
+  'tiny-square': [320, 320], 'wide-strip': [4000, 320], 'tall-strip': [320, 4000], story: [1080, 1920],
+  ultrawide: [2560, 1080], odd: [1201, 631], 'three-to-one': [3000, 1000],
+};
+const PRESETS = ['linkedin', 'substack', 'x', 'square', 'instagram'];
+
+const FOURTEEN = 'The quiet case for deciding slowly and shipping fast when everyone else is rushing';
+const FIFTEEN = FOURTEEN.replace('and shipping', 'and then shipping'); // one over the cap: cut with an ellipsis
+const FORTY = Array.from({ length: 40 }, (_, i) => ['words', 'keep', 'coming', 'and', 'the', 'banner', 'must', 'cope'][i % 8]).join(' ');
+const HEADLINES = [
+  '', 'a', 'mooch', 'Decide slow.', 'Last week in AI #020', FOURTEEN, FIFTEEN, FORTY,
+  'Supercalifragilisticexpialidocious', '2026', '...', 'Café déjà vu', '日本語のテキスト', '🎉🚀✨',
+  '<script>alert(1)</script>', '   leading and trailing   ', 'multiple    spaces    inside', 'pasted\nnewline',
+  'Ends on a stop.', 'Is this a question?', 'Say it loud!', 'ALL CAPS HEADLINE', "Don't stop", 'Don’t stop', '"Quoted" words',
+];
+const LABELS = ['', 'Essay', 'A label far longer than seventeen characters', '🎉 Launch'];
+const GROUNDS = ['seed', 'purple', 'beige', 'teal', 'blue', 'white', 'black'];
+
+test.beforeEach(async ({ context }) => {
+  await context.route((url) => url.hostname !== 'localhost' && !FONT_HOSTS.has(url.hostname), (route) => route.abort());
+  // Vercel's analytics scripts only exist on Vercel.
+  await context.route('**/_vercel/**', (route) => route.abort());
+});
+
+// Opens the page and waits for the banner to be drawn. Console errors and
+// uncaught exceptions are collected for the caller to assert on.
+async function open(page, query = '') {
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error' && !/net::ERR_FAILED/.test(m.text())) errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto('/unblocked' + query);
+  await page.waitForFunction(() => document.getElementById('art').getAttribute('aria-busy') === 'false');
+  return errors;
+}
+
+// ── In-page measuring kit. Runs in the browser: no closures over this file.
+function kit() {
+  const B = window.UnblockedBraille;
+  const M = B.measurer(document.createElement('canvas').getContext('2d'));
+  const WHITE = '#ffffff', BLACKC = '#000000';
+
+  function render(L, opt) {
+    const k = (opt && opt.scale) || 1, c = document.createElement('canvas');
+    c.width = Math.round(L.W * k);
+    c.height = Math.round(L.H * k);
+    const x = c.getContext('2d', { willReadFrequently: true });
+    B.draw(x, L, opt || {});
+    return { c, w: c.width, h: c.height, d: x.getImageData(0, 0, c.width, c.height).data };
+  }
+  function bgPixel(css) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 1;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = css;
+    x.fillRect(0, 0, 1, 1);
+    return Array.from(x.getImageData(0, 0, 1, 1).data.slice(0, 3));
+  }
+  const diff = (d, i, rgb) => Math.abs(d[i] - rgb[0]) + Math.abs(d[i + 1] - rgb[1]) + Math.abs(d[i + 2] - rgb[2]);
+  async function fonts(inp) {
+    await Promise.all(B.fontFaces(inp).map((f) => document.fonts.load(f.font, f.text)));
+    return document.fonts.check('400 100px "Instrument Serif"') && document.fonts.check('italic 400 100px "Instrument Serif"') &&
+      document.fonts.check('400 24px "IBM Plex Mono"');
+  }
+  function inside(x, y, z, pad) { return x >= z.x0 - pad && x < z.x1 + pad && y >= z.y0 - pad && y < z.y1 + pad; }
+
+  // Every check on one case, measured on pixels.
+  async function analyse(inp) {
+    const fontsOk = await fonts(inp);
+    const L = B.layout(inp, M), T = L.text, W = L.W, H = L.H;
+    const bg = bgPixel(L.colours.bg);
+    const art = render(L, { text: false }), plates = render(L, { glyphs: false }), full = render(L, {});
+    const out = { W, H, ground: L.ground, fontsOk, fontSize: T.size, lines: T.lines.map((l) => l.t + l.e), fallback: !!T.plate.fallback };
+
+    // Cuts: a mark is cut if a plate changed some of its pixels and not others.
+    let cut = 0;
+    for (const m of L.art.marks) {
+      const r = L.art.r + 0.5;
+      let ch = 0, un = 0;
+      for (let y = Math.max(0, Math.floor(m.y - r)); y <= Math.min(H - 1, Math.ceil(m.y + r)); y++) {
+        for (let x = Math.max(0, Math.floor(m.x - r)); x <= Math.min(W - 1, Math.ceil(m.x + r)); x++) {
+          if (Math.hypot(x + 0.5 - m.x, y + 0.5 - m.y) > r) continue;
+          const i = (y * W + x) * 4;
+          if (diff(art.d, i, bg) <= 24) continue;
+          if (Math.abs(plates.d[i] - art.d[i]) + Math.abs(plates.d[i + 1] - art.d[i + 1]) + Math.abs(plates.d[i + 2] - art.d[i + 2]) > 8) ch++;
+          else un++;
+        }
+      }
+      if (ch && un) cut++;
+    }
+    out.cut = cut;
+    out.orphan = T.lines.length > 1 && T.lines[T.lines.length - 1].words < 2;
+
+    // Overlay: text off vs on, identical outside every plate (1px of AA allowed at the edge).
+    const zones = [T.plate].concat(T.chips);
+    let outside = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (zones.some((z) => inside(x, y, z, 1))) continue;
+      const i = (y * W + x) * 4;
+      if (art.d[i] !== full.d[i] || art.d[i + 1] !== full.d[i + 1] || art.d[i + 2] !== full.d[i + 2]) outside++;
+    }
+    out.textOutsidePlates = outside;
+
+    // Ink edges, to a fraction of a pixel. Each probe draws one thing on a
+    // transparent canvas, so a pixel's alpha is its coverage (colour emoji
+    // included), and an edge pixel 30% covered puts the edge 0.3px into it.
+    const CLEAR = 'rgba(0, 0, 0, 0)';
+    const a = (d, i) => d[i + 3] / 255;
+    // Outermost edges of whatever is drawn, scanning rows (across) or columns (down).
+    function extent(d, w, x0, x1, y0, y1, across) {
+      let lo = Infinity, hi = -Infinity, lo0 = Infinity, hi0 = -Infinity;
+      const [n0, n1, m0, m1] = across ? [y0, y1, x0, x1] : [x0, x1, y0, y1];
+      for (let p = n0; p < n1; p++) {
+        let first = -1, last = -1;
+        for (let q = m0; q < m1; q++) if (a(d, (across ? p * w + q : q * w + p) * 4) > 0.02) { if (first < 0) first = q; last = q; }
+        if (first < 0) continue;
+        lo = Math.min(lo, first + 1 - a(d, (across ? p * w + first : first * w + p) * 4));
+        hi = Math.max(hi, last + a(d, (across ? p * w + last : last * w + p) * 4));
+        lo0 = Math.min(lo0, first);
+        hi0 = Math.max(hi0, last);
+      }
+      return { lo, hi, lo0, hi0 };
+    }
+    // The headline alone, inside its plate.
+    const probe = render(Object.assign({}, L, { colours: { bg: CLEAR, mark: CLEAR, head: BLACKC, chip: CLEAR } }), {});
+    const P = T.plate, py0 = Math.max(0, Math.floor(P.y0)), py1 = Math.min(H, Math.ceil(P.y1));
+    const px0 = Math.max(0, Math.floor(P.x0)), px1 = Math.min(W, Math.ceil(P.x1));
+    const ink = extent(probe.d, W, px0, px1, py0, py1, true);
+    const x0 = ink.lo, x1 = ink.hi, ix0 = ink.lo0, ix1 = ink.hi0;
+    let solid = -1;
+    // A fully inked pixel in the headline's own colour: black when the words
+    // are drawn black, white when they are drawn white. Colour emoji keep
+    // their colours either way, so they are never sampled.
+    const probeW = render(Object.assign({}, L, { colours: { bg: CLEAR, mark: CLEAR, head: WHITE, chip: CLEAR } }), {});
+    for (let i = 0; i < probe.d.length && solid < 0; i += 4) {
+      if (probe.d[i + 3] === 255 && probe.d[i] + probe.d[i + 1] + probe.d[i + 2] === 0 && probeW.d[i] + probeW.d[i + 1] + probeW.d[i + 2] === 765) solid = i;
+    }
+    // Cap top and baseline: an H set on the first and last baselines.
+    const hc = document.createElement('canvas');
+    hc.width = W; hc.height = H;
+    const hx = hc.getContext('2d', { willReadFrequently: true });
+    hx.fillStyle = BLACKC;
+    hx.font = '400 ' + T.size + 'px "Instrument Serif", "Times New Roman", serif';
+    hx.fillText('H', W / 2, T.lines[0].y);
+    hx.fillText('H', W / 2, T.lines[T.lines.length - 1].y);
+    const hv = extent(hx.getImageData(0, 0, W, H).data, W, 0, W, 0, H, false);
+    const capTop = hv.lo, base = hv.hi, capRow = hv.lo0, baseRow = hv.hi0;
+    out.centre = { dx: (x0 + x1) / 2 - W / 2, dy: (capTop + base) / 2 - H / 2 };
+
+    // Contrast, from rendered pixels: a solid glyph pixel and a chip glyph pixel against the ground.
+    const head = solid >= 0 ? Array.from(full.d.slice(solid, solid + 3)) : null;
+    const chipProbe = render(Object.assign({}, L, { colours: { bg: CLEAR, mark: CLEAR, head: CLEAR, chip: BLACKC } }), {});
+    let chipPx = null;
+    for (let i = 0; i < chipProbe.d.length && !chipPx; i += 4) {
+      if (chipProbe.d[i + 3] === 255 && chipProbe.d[i] + chipProbe.d[i + 1] + chipProbe.d[i + 2] === 0) chipPx = Array.from(full.d.slice(i, i + 3));
+    }
+    out.contrast = Math.min(head ? B.contrast(head, bg) : Infinity, chipPx ? B.contrast(chipPx, bg) : Infinity);
+
+    // Gaps: ink edge to the outline of the nearest visible mark. The marks
+    // probe draws every mark solid (a ring's outline is a dot's), then the
+    // plates in white over them, so only what the banner shows is left.
+    const solidArt = Object.assign({}, L.art, { marks: L.art.marks.map((m) => Object.assign({}, m, { raised: true })) });
+    const mp = render(Object.assign({}, L, { art: solidArt, colours: { bg: WHITE, mark: BLACKC, head: WHITE, chip: WHITE } }), { glyphs: false });
+    const mc = (x, y) => (255 - mp.d[(y * W + x) * 4]) / 255;
+    let left = -Infinity, right = Infinity, top = -Infinity, bottom = Infinity;
+    for (let y = capRow; y <= baseRow; y++) {
+      for (let x = ix0 - 1; x >= 0; x--) if (mc(x, y) > 0.02) { left = Math.max(left, x + mc(x, y)); break; }
+      for (let x = ix1 + 1; x < W; x++) if (mc(x, y) > 0.02) { right = Math.min(right, x + 1 - mc(x, y)); break; }
+    }
+    for (let x = ix0; x <= ix1; x++) {
+      for (let y = capRow - 1; y >= 0; y--) if (mc(x, y) > 0.02) { top = Math.max(top, y + mc(x, y)); break; }
+      for (let y = baseRow + 1; y < H; y++) if (mc(x, y) > 0.02) { bottom = Math.min(bottom, y + 1 - mc(x, y)); break; }
+    }
+    const r2 = (v) => Math.round(v * 100) / 100;
+    out.gapX = isFinite(left) && isFinite(right) ? { left: r2(x0 - left), right: r2(right - x1) } : null;
+    out.gapY = isFinite(top) && isFinite(bottom) ? { above: r2(capTop - top), below: r2(bottom - base) } : null;
+    out.centre = { dx: r2(out.centre.dx), dy: r2(out.centre.dy) };
+    return out;
+  }
+
+  // Same height, wider frame: the narrow art must be its centre crop.
+  async function crop(W, H, headline, extra) {
+    const a = render(B.layout({ headline, W, H, text: false }, M), {}), b = render(B.layout({ headline, W: W + 2 * extra, H, text: false }, M), {});
+    let n = 0, max = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4, j = (y * b.w + x + extra) * 4;
+      const d = Math.max(Math.abs(a.d[i] - b.d[j]), Math.abs(a.d[i + 1] - b.d[j + 1]), Math.abs(a.d[i + 2] - b.d[j + 2]));
+      if (d) { n++; if (d > max) max = d; }
+    }
+    return { pixels: n, max };
+  }
+  // A frame at 2W x 2H against the W x H layout drawn at 2x: the same
+  // design at double the pixels, which is also what the 2x PNG is.
+  async function doubled(W, H, headline, text) {
+    const a = render(B.layout({ headline, label: 'Essay', W, H, text }, M), { scale: 2 });
+    const b = render(B.layout({ headline, label: 'Essay', W: 2 * W, H: 2 * H, text: false }, M), {});
+    const c = render(B.layout({ headline, label: 'Essay', W, H, text: false }, M), { scale: 2 });
+    let n = 0, max = 0;
+    for (let i = 0; i < b.d.length; i += 4) {
+      const d = Math.max(Math.abs(c.d[i] - b.d[i]), Math.abs(c.d[i + 1] - b.d[i + 1]), Math.abs(c.d[i + 2] - b.d[i + 2]));
+      if (d) { n++; if (d > max) max = d; }
+    }
+    return { pixels: n, max, w: a.w, h: a.h };
+  }
+  async function pngHash(inp, scale) {
+    await fonts(inp);
+    const r = render(B.layout(inp, M), { scale });
+    const blob = await new Promise((res) => r.c.toBlob(res, 'image/png'));
+    const h = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+    return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  window.__ub = { analyse, crop, doubled, pngHash };
+}
+
+const report = [];
+test.afterAll(() => {
+  if (process.env.UNBLOCKED_REPORT) fs.writeFileSync(process.env.UNBLOCKED_REPORT + '.' + process.pid + '.json', JSON.stringify(report, null, 1));
+});
+
+test.describe('unblocked v2 matrix', () => {
+  for (const [name, [W, H]] of Object.entries(SIZES)) {
+    test(`${name} ${W}x${H}: every headline`, async ({ page }) => {
+      test.setTimeout(300_000);
+      await open(page);
+      await page.evaluate(kit);
+      const rows = [];
+      for (let i = 0; i < HEADLINES.length; i++) {
+        const inp = { headline: HEADLINES[i], label: LABELS[i % LABELS.length], W, H, ground: GROUNDS[i % GROUNDS.length], text: true };
+        const r = await page.evaluate((x) => window.__ub.analyse(x), inp);
+        rows.push(Object.assign({ size: name, headline: inp.headline, label: inp.label }, r));
+      }
+      report.push(...rows);
+      const where = (r) => `${name} "${r.headline}"`;
+      for (const r of rows) {
+        expect.soft(r.fontsOk, where(r) + ' fonts').toBe(true);
+        expect.soft(r.cut, where(r) + ' cut dots').toBe(0);
+        expect.soft(r.orphan, where(r) + ' orphan').toBe(false);
+        expect.soft(r.contrast, where(r) + ' contrast').toBeGreaterThanOrEqual(4.5);
+        expect.soft(Math.abs(r.centre.dx), where(r) + ' centre across').toBeLessThanOrEqual(0.55);
+        expect.soft(Math.abs(r.centre.dy), where(r) + ' centre down').toBeLessThanOrEqual(0.55);
+        expect.soft(r.textOutsidePlates, where(r) + ' text off vs on').toBe(0);
+        if (r.gapX) expect.soft(Math.abs(r.gapX.left - r.gapX.right), where(r) + ` gap across ${JSON.stringify(r.gapX)}`).toBeLessThanOrEqual(1);
+        // Down, browsers set text on whole-pixel baselines, so the words can
+        // sit up to 0.5px off centre: up to 1px between the two gaps, plus a
+        // few hundredths of measuring noise on antialiased edges.
+        if (r.gapY) expect.soft(Math.abs(r.gapY.above - r.gapY.below), where(r) + ` gap down ${JSON.stringify(r.gapY)}`).toBeLessThanOrEqual(1.05);
+      }
+      const worst = (f) => Math.max(0, ...rows.map(f).filter((v) => v != null));
+      console.log(`${name}: ${rows.length} cases, worst gap across ${worst((r) => r.gapX && Math.abs(r.gapX.left - r.gapX.right))}px, ` +
+        `down ${worst((r) => r.gapY && Math.abs(r.gapY.above - r.gapY.below))}px, centre ${worst((r) => Math.max(Math.abs(r.centre.dx), Math.abs(r.centre.dy)))}px, ` +
+        `lowest contrast ${Math.min(...rows.map((r) => r.contrast)).toFixed(2)}, gap n/a ${rows.filter((r) => !r.gapX).length} across / ${rows.filter((r) => !r.gapY).length} down`);
+    });
+  }
+
+  test('every ground, text on and off, every label', async ({ page }) => {
+    test.setTimeout(120_000);
+    await open(page);
+    await page.evaluate(kit);
+    for (const ground of GROUNDS) {
+      for (const label of LABELS) {
+        const r = await page.evaluate((x) => window.__ub.analyse(x), { headline: 'Decide slow', label, W: 1456, H: 1048, ground, text: true });
+        expect.soft(r.cut, `${ground} "${label}" cut`).toBe(0);
+        expect.soft(r.contrast, `${ground} "${label}" contrast`).toBeGreaterThanOrEqual(4.5);
+        expect.soft(r.textOutsidePlates, `${ground} "${label}" text off vs on`).toBe(0);
+      }
+    }
+  });
+
+  test('one design: each preset is the centre crop of a wider frame at the same height', async ({ page }) => {
+    test.setTimeout(120_000);
+    await open(page);
+    await page.evaluate(kit);
+    for (const key of PRESETS) {
+      const [W, H] = SIZES[key];
+      for (const extra of [200, 777]) {
+        const r = await page.evaluate(([w, h, e]) => window.__ub.crop(w, h, 'Decide slow', e), [W, H, extra]);
+        expect.soft(r.pixels, `${key} + ${extra}px either side`).toBe(0);
+      }
+    }
+  });
+
+  test('taller frames and 2x PNGs are the same design at more pixels', async ({ page }) => {
+    test.setTimeout(120_000);
+    await open(page);
+    await page.evaluate(kit);
+    for (const key of PRESETS) {
+      const [W, H] = SIZES[key];
+      const r = await page.evaluate(([w, h]) => window.__ub.doubled(w, h, 'Decide slow', true), [W, H]);
+      expect(r.w).toBe(2 * W);
+      expect(r.h).toBe(2 * H);
+      expect.soft(r.pixels, `${key} 2x vs 2W x 2H, max ${r.max} levels`).toBe(0);
+    }
+  });
+
+  test('determinism: same inputs, byte-identical PNGs across reloads', async ({ page }) => {
+    const cases = [
+      { headline: 'Decide slow', label: 'Essay', W: 1920, H: 1080, ground: 'seed', text: true },
+      { headline: 'Café déjà vu', label: '🎉 Launch', W: 1201, H: 631, ground: 'black', text: true },
+      { headline: FOURTEEN, label: '', W: 1080, H: 1350, ground: 'white', text: false },
+    ];
+    const hashes = [];
+    for (let round = 0; round < 2; round++) {
+      await open(page);
+      await page.evaluate(kit);
+      const h = [];
+      for (const c of cases) for (const s of [1, 2]) h.push(await page.evaluate(([x, k]) => window.__ub.pngHash(x, k), [c, s]));
+      hashes.push(h);
+      await page.reload();
+    }
+    expect(hashes[1]).toEqual(hashes[0]);
+  });
+});
+
+test.describe('unblocked page', () => {
+  test('loads clean, fonts land before the first draw, nothing typed reaches the DOM', async ({ page }) => {
+    // Record, at every glyph drawn on a canvas, whether both faces were ready.
+    await page.addInitScript(() => {
+      window.__early = 0;
+      const fill = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function () {
+        if (!(document.fonts.check('400 100px "Instrument Serif"') && document.fonts.check('400 24px "IBM Plex Mono"'))) window.__early++;
+        return fill.apply(this, arguments);
+      };
+    });
+    const dialogs = [];
+    page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss(); });
+    const errors = await open(page);
+    const scripts = await page.locator('script').count();
+    await page.locator('#seed').fill('<script>alert(1)</script><img src=x onerror=alert(2)>');
+    await page.locator('#tag').fill('<b>x</b>');
+    await page.waitForFunction(() => document.getElementById('art').getAttribute('aria-busy') === 'false');
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => window.__early)).toBe(0);
+    expect(await page.locator('script').count()).toBe(scripts);
+    expect(await page.locator('img, b').count()).toBe(0);
+    expect(dialogs).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('links: bare opens Braille, every old v1 link opens Bars, Copy link round-trips', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const style = () => page.locator('input[name="style"]:checked').getAttribute('value');
+    for (const [q, want] of [['', 'v2'], ['?seed=hello', 'v1'], ['?clusters=3', 'v1'], ['?n=4', 'v1'], ['?scale=1.5&darkness=0.7', 'v1'],
+      ['?style=v1', 'v1'], ['?style=v2&seed=hello', 'v2'], ['?style=nonsense&seed=hello', 'v1']]) {
+      await open(page, q);
+      expect(await style(), q).toBe(want);
+    }
+    // A v2 link with every parameter set opens with those settings...
+    await open(page, '?style=v2&seed=Mind%20the%20gap&label=Field%20notes&size=1201x631&ground=black&text=0');
+    expect(await page.locator('#seed').inputValue()).toBe('Mind the gap');
+    expect(await page.locator('#tag').inputValue()).toBe('Field notes');
+    expect(await page.locator('#size').inputValue()).toBe('custom');
+    expect(await page.locator('#words').isChecked()).toBe(false);
+    expect(await page.evaluate(() => [document.getElementById('art').width, document.getElementById('art').height])).toEqual([1201, 631]);
+    const before = await page.evaluate(() => document.getElementById('art').toDataURL());
+    // ...and Copy link hands back a link that paints the same banner.
+    await page.locator('#copy').click();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toContain('style=v2');
+    await open(page, link.replace(/^https?:\/\/[^/]+\/unblocked/, ''));
+    expect(await page.evaluate(() => document.getElementById('art').toDataURL())).toBe(before);
+    // A preset named in the link, and WxH that matches one, select it.
+    await open(page, '?style=v2&size=1080x1350');
+    expect(await page.locator('#size').inputValue()).toBe('instagram');
+  });
+
+  test('switching style keeps your words and swaps untouched defaults', async ({ page }) => {
+    await open(page);
+    await page.locator('input[name="style"][value="v1"]').check({ force: true });
+    await page.waitForFunction(() => document.getElementById('art').getAttribute('aria-busy') === 'false');
+    expect(await page.locator('#seed').inputValue()).toBe('How we accidentally became generative artists');
+    await expect(page.locator('#stepper')).toBeVisible();
+    await expect(page.locator('#v2-controls')).toBeHidden();
+    await page.locator('#seed').fill('My own words');
+    await page.locator('input[name="style"][value="v2"]').check({ force: true });
+    expect(await page.locator('#seed').inputValue()).toBe('My own words');
+    await expect(page.locator('#stepper')).toBeHidden();
+  });
+
+  test('analytics: every event says its style and never carries the words', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__events = [];
+      window.va = function () { window.__events.push(Array.from(arguments)); };
+    });
+    await open(page);
+    await page.locator('#seed').fill('Secret unpublished headline');
+    await page.locator('#tag').fill('Private label');
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]);
+    expect(dl.suggestedFilename()).toBe('unblocked-secret-unpublished-headline-1920x1080.png');
+    const [dl2] = await Promise.all([page.waitForEvent('download'), page.locator('#download-2x').click()]);
+    expect(dl2.suggestedFilename()).toBe('unblocked-secret-unpublished-headline-1920x1080@2x.png');
+    const png = fs.readFileSync(await dl2.path());
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([3840, 2160]);
+    await page.locator('input[name="style"][value="v1"]').check({ force: true });
+    await page.locator('#download').click();
+    const events = await page.evaluate(() => window.__events.filter((e) => e[0] === 'event').map((e) => e[1]));
+    expect(events.map((e) => e.name)).toEqual(['unblocked_play', 'unblocked_download', 'unblocked_download', 'unblocked_style', 'unblocked_download']);
+    for (const e of events) {
+      expect(['v1', 'v2']).toContain(e.data.style);
+      for (const v of Object.values(e.data)) expect(['string', 'number', 'boolean']).toContain(typeof v);
+    }
+    const sent = JSON.stringify(events);
+    expect(sent).not.toMatch(/Secret|Private/i);
+  });
+
+  test('v1 regression: Bars paints the same bytes as the page that shipped it', async ({ page }) => {
+    let base;
+    try { base = execFileSync('git', ['show', `${V1_BASE}:unblocked.html`], { encoding: 'utf8' }); } catch { base = null; }
+    test.skip(!base, `needs git history for ${V1_BASE}`);
+    await page.route('**/unblocked-v1-base*', (route) => route.fulfill({ contentType: 'text/html', body: base }));
+    const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50))));
+    const pixels = () => page.evaluate(async () => {
+      const a = document.getElementById('art');
+      const d = a.getContext('2d').getImageData(0, 0, a.width, a.height).data;
+      const h = await crypto.subtle.digest('SHA-256', d);
+      return [a.width, a.height, Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join(''), a.toDataURL()];
+    });
+    const cases = ['', '?seed=hello', '?seed=Decide%20slow&clusters=4&scale=1.3&darkness=0.65', '?n=7', '?seed=x&n=12&clusters=6&scale=3.6',
+      '?clusters=1&darkness=1', '?seed=Caf%C3%A9%20d%C3%A9j%C3%A0%20vu&scale=0.6'];
+    const seen = new Set();
+    for (const q of cases) {
+      await page.goto('/unblocked-v1-base' + q);
+      await settle();
+      const old = await pixels();
+      // A bare link opened v1 then and opens Braille now, so it is compared as style=v1.
+      await open(page, q ? q : '?style=v1');
+      const now = await pixels();
+      expect(now.slice(0, 3), `pixels for "${q}"`).toEqual(old.slice(0, 3));
+      expect(now[3] === old[3], `PNG bytes for "${q}"`).toBe(true);
+      seen.add(old[2]);
+    }
+    // Every case painted something of its own: two blank canvases would also match.
+    expect(seen.size).toBe(cases.length);
+  });
+});
