@@ -1579,8 +1579,14 @@ function wireReportForms(root) {
           return;
         }
         if (chain) delete LEADS[chain];
-        var why = forcedWhy || (out && (out.reason || out.error)) || "server";
-        ctx.reason = why;
+        /* The copy keys on `error`, the kind of failure ("email", "rate",
+           "store"). An address rejection also carries `reason`, the check
+           that refused it (syntax, blocklist, mx), which only analytics
+           wants. Reading reason first made `why` "mx" and so on, never
+           "email", and every rejected address got the "didn't send on our
+           end" mailto as if our side had broken. */
+        var why = forcedWhy || (out && out.error) || "server";
+        ctx.reason = (out && out.reason) || why;
         track("axbeat_report_error", ctx);
         if (!live) return; // row closed and not rebuilt: registry already cleared
         if (live === f && why === "rate") {
