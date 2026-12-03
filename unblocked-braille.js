@@ -1,0 +1,723 @@
+/* Unblocked v2, "Braille": the generator behind /unblocked's default style.
+   F4-01 "Original, centred", picked by Tahi on 1 Dec 2026. The rule it
+   implements is written up in Notion (Unblocked v2 generator rule, F4-01).
+
+   In one breath:
+   1. Art first. The headline's letters are spelled in six-dot braille along
+      3 staggered tracks that bleed off both sides. Raised dots are solid ink,
+      unraised positions are faint rings, and a space is a whole empty cell
+      (six rings). The art is complete before any text exists.
+   2. One design at every size. The art is an infinite strip of cells laid
+      out from the frame centre in units of s = H / 540, so the height sets
+      the scale and the width only reveals more or fewer cells either side.
+      The seed picks the centre letter, the anchor and the ground; nothing
+      the seed decides depends on the frame.
+   3. Text second. The headline sits on a solid plate in the ground colour,
+      its ink centred on the frame on both axes. Plate edges snap to gaps
+      between dots, so a dot is either fully covered or untouched, and the
+      lattice is mirror symmetric about the frame centre, so the plate is too:
+      the gap from the words to the nearest dot is the same left and right,
+      above and below.
+
+   Layout (art, type fit, plates) is pure: it takes a text measurer and
+   returns numbers. draw() is the only function that touches a canvas.
+   Classic script like state.js: it sets window.UnblockedBraille in the page
+   and module.exports under node, so scripts/unblocked-braille.test.mjs can
+   test the geometry without a browser. */
+(function () {
+  'use strict';
+
+  /* ── Seeded randomness ─────────────────────────────────────────────────
+     v1's dual hash and sfc32, warmed up 20 draws the same way. Every draw
+     happens before anything about the frame is known, so the same seed
+     consumes the same numbers at any size. */
+  function hash(s) {
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 2654435761);
+      h2 = Math.imul(h2 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return [h1 >>> 0, h2 >>> 0];
+  }
+  function rng(seed) {
+    var h = hash(seed), a = h[0], b = h[1], c = h[0] ^ 0x12345678, d = h[1] ^ 0x9abcdef0;
+    function next() {
+      a |= 0; b |= 0; c |= 0; d |= 0;
+      var t = (a + b | 0) + d | 0;
+      d = d + 1 | 0;
+      a = b ^ b >>> 9;
+      b = c + (c << 3) | 0;
+      c = (c << 21 | c >>> 11);
+      c = c + t | 0;
+      return (t >>> 0) / 4294967296;
+    }
+    for (var i = 0; i < 20; i++) next();
+    return next;
+  }
+  function mod(a, n) { return ((a % n) + n) % n; }
+  // Mark geometry, from design units (the 540-tall board) to pixels at
+  // height H, snapped to 2^-20 of the height. H times that fraction is
+  // exact in binary, so a wider frame moves every mark by exactly a whole
+  // number of pixels, and a frame twice as tall puts every mark at exactly
+  // twice the position: the browser then rasterises them identically, with
+  // no float rounding to nudge an antialiased edge by a level.
+  function px(units, H) { return H * Math.round(units / UNIT_H * 1048576) / 1048576; }
+
+  /* ── Proportions, in units of s = H / 540 ──────────────────────────────
+     At 960 x 540 these are the F4-01 board. The three track centres sit at
+     H/2 - 200, H/2 and H/2 + 200, so the outermost dot edge is 265.6 from the
+     centre and the rows fill the height with the same margin top and bottom. */
+  var UNIT_H = 540;
+  var DOT_R = 17;        // dot radius
+  var DOT_PITCH = 48;    // between dot centres, across and down a cell
+  var CELL_PITCH = 150;  // between cell centres along a track
+  var TRACK_GAP = 200;   // between track centres
+  var RING_W = 1.2;      // ring stroke, drawn inside the dot's edge so a ring and a dot have the same outline
+  var RING_ALPHA = 0.3;
+  var AIR = 2;           // px at 1x between a plate edge and any dot it leaves visible
+
+  // Six-dot braille, dots 1-2-3 down the left column and 4-5-6 down the right.
+  var BRAILLE = {
+    a: '1', b: '12', c: '14', d: '145', e: '15', f: '124', g: '1245', h: '125', i: '24',
+    j: '245', k: '13', l: '123', m: '134', n: '1345', o: '135', p: '1234', q: '12345',
+    r: '1235', s: '234', t: '2345', u: '136', v: '1236', w: '2456', x: '1346', y: '13456', z: '1356'
+  };
+
+  /* ── Palette ───────────────────────────────────────────────────────────
+     Banner colours are part of the art, like v1's grey ramp, so they live
+     here with the generator rather than in tokens.css: a PNG must never
+     change because a page stylesheet did. The four washes are the site's
+     category hues (--cat-* in tokens.css), deepened so dots read on them. */
+  var INK = '#1d1d1f', PAPER = '#ffffff', BLACK = '#000000';
+  var GROUNDS = {
+    purple: { name: 'Purple', bg: 'hsl(270, 38%, 85%)' },
+    beige: { name: 'Orangey beige', bg: 'hsl(35, 62%, 82%)' },
+    teal: { name: 'Teal', bg: 'hsl(200, 45%, 82%)' },
+    blue: { name: 'Blue', bg: 'hsl(220, 45%, 84%)' },
+    white: { name: 'White', bg: PAPER },
+    black: { name: 'Black', bg: BLACK }
+  };
+  var GROUND_KEYS = ['purple', 'beige', 'teal', 'blue', 'white', 'black'];
+  // The seed's first draw picks a wash: floor(R() * 4) indexes this list.
+  // The order is the prototype's, so a headline keeps the ground it had there.
+  var SEED_WASHES = ['blue', 'purple', 'beige', 'teal'];
+
+  function rgbOf(c) {
+    if (c[0] === '#') {
+      var n = parseInt(c.slice(1), 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    var m = c.match(/hsl\(\s*([\d.]+),\s*([\d.]+)%,\s*([\d.]+)%/);
+    var h = +m[1] / 360, s = +m[2] / 100, l = +m[3] / 100;
+    var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    function t(x) {
+      if (x < 0) x += 1;
+      if (x > 1) x -= 1;
+      return x < 1 / 6 ? p + (q - p) * 6 * x : x < 1 / 2 ? q : x < 2 / 3 ? p + (q - p) * (2 / 3 - x) * 6 : p;
+    }
+    return [t(h + 1 / 3) * 255, t(h) * 255, t(h - 1 / 3) * 255].map(Math.round);
+  }
+  function luminance(rgb) {
+    var a = rgb.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+  }
+  // WCAG contrast of two colours, each a CSS string or an [r, g, b] triple.
+  function contrast(a, b) {
+    var x = luminance(Array.isArray(a) ? a : rgbOf(a)), y = luminance(Array.isArray(b) ? b : rgbOf(b));
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+  function inkOn(bg) { return contrast(INK, bg) >= contrast(PAPER, bg) ? INK : PAPER; }
+
+  // Every colour a banner uses, from its ground. Black inverts the marks.
+  function colours(groundKey) {
+    var bg = GROUNDS[groundKey].bg, chip = inkOn(bg);
+    return { bg: bg, mark: groundKey === 'black' ? PAPER : INK, head: chip === INK ? BLACK : PAPER, chip: chip };
+  }
+
+  /* ── Sizes ── */
+  var PRESETS = [
+    { key: 'linkedin', name: 'LinkedIn', w: 1920, h: 1080 },
+    { key: 'substack', name: 'Substack', w: 1456, h: 1048 },
+    { key: 'x', name: 'X Articles', w: 2000, h: 800 },
+    { key: 'square', name: 'Square', w: 1080, h: 1080 },
+    { key: 'instagram', name: 'Instagram post', w: 1080, h: 1350 }
+  ];
+  var MIN_SIDE = 320, MAX_SIDE = 4000;
+
+  /* ── Seed ──────────────────────────────────────────────────────────────
+     The seed is the headline as typed, whitespace collapsed and any closing
+     full stop dropped, so "Decide slow" and "Decide slow." make the same
+     banner. The art spells its letters only: accents are folded to their
+     base letter, everything that is not a-z or a space is dropped, and a
+     headline with no letters at all ("2026") spells mooch. */
+  function seedOf(headline) {
+    return String(headline == null ? '' : headline).replace(/\s+/g, ' ').trim().replace(/\.+$/, '').trim() || 'Mooch';
+  }
+  function lettersOf(seed) {
+    var t = String(seed).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z\s]/g, '').replace(/\s+/g, ' ').trim();
+    return t || 'mooch';
+  }
+
+  /* ── The art ───────────────────────────────────────────────────────────
+     Four seeded draws, in this order, and nothing else:
+       1. the ground (one of the four washes),
+       2. which letter of the headline sits in the middle track's centre cell,
+       3. the anchor: a cell centred on the frame centre, or a gutter,
+       4. how far the outer tracks are shifted along the text from the middle.
+     Track t's cell k holds loop[start + k + (t - 1) * shift], where loop is
+     the letters plus one space, so repeats read "mooch mooch". Cell k of the
+     middle track is centred at cx + (k + anchor) * cell pitch, and the outer
+     tracks sit half a cell along. With the anchor at 0 or 0.5 every column is
+     mirrored about cx on all three tracks, which is what makes the gaps
+     either side of the words equal. Rows are at cy + (t - 1) * 200 + {-48, 0,
+     48}, mirrored about cy. Only cells that reach the frame are listed. */
+  function art(seed, W, H) {
+    var s = H / UNIT_H, R = rng(seed);
+    var ground = SEED_WASHES[Math.floor(R() * 4)];
+    var letters = lettersOf(seed), loop = letters + ' ', n = loop.length, at = [];
+    for (var i = 0; i < n; i++) if (loop[i] !== ' ') at.push(i);
+    var start = at[Math.floor(R() * at.length)];
+    var anchor = R() < 0.5 ? 0 : 0.5;
+    var shift = 1 + Math.floor(R() * (n - 1));
+
+    var cx = W / 2, cy = H / 2, r = px(DOT_R, H), dp = DOT_PITCH * s, cp = CELL_PITCH * s;
+    var reach = dp / 2 + r, cells = [], marks = [];
+    for (var t = 0; t < 3; t++) {
+      var phase = t === 1 ? anchor : anchor + 0.5, ty = cy + px((t - 1) * TRACK_GAP, H);
+      var k0 = Math.floor((-cx - reach) / cp - phase), k1 = Math.ceil((W - cx + reach) / cp - phase);
+      for (var k = k0; k <= k1; k++) {
+        var off = (k + phase) * CELL_PITCH, x = cx + px(off, H);
+        if (x + reach <= 0 || x - reach >= W) continue;
+        var ch = loop[mod(start + k + (t - 1) * shift, n)], code = BRAILLE[ch] || '';
+        var cell = { x: x, y: ty, ch: ch };
+        cells.push(cell);
+        for (var dot = 1; dot <= 6; dot++) {
+          var mx = cx + px(off + (dot > 3 ? DOT_PITCH : -DOT_PITCH) / 2, H);
+          var my = cy + px((t - 1) * TRACK_GAP + ((dot - 1) % 3 - 1) * DOT_PITCH, H);
+          if (mx + r <= 0 || mx - r >= W) continue;
+          marks.push({ x: mx, y: my, raised: code.indexOf(String(dot)) >= 0 });
+        }
+      }
+    }
+    return {
+      W: W, H: H, s: s, cx: cx, cy: cy, r: r, ring: px(RING_W, H), dp: dp, cp: cp,
+      seed: seed, letters: letters, start: start, anchor: anchor, shift: shift, seedGround: ground,
+      cells: cells, marks: marks
+    };
+  }
+
+  /* ── Type ──────────────────────────────────────────────────────────────
+     Instrument Serif headline, last word italic and closed by a full stop
+     (unless it already ends on punctuation), curly quotes. The size scales
+     with s, so the words keep their relationship to the dots: 104 x s, the
+     top of the range the 27 Nov review settled on. A line that would
+     overflow the measure shrinks first, down to a floor of 76 x s (the
+     bottom of that range, where the cap height is still about two dots
+     tall); only below the floor does it wrap, to 2 or 3 balanced lines with
+     never one word alone on the last. If even 3 lines at the floor do not
+     fit, it takes whichever line count (up to 5) gives the biggest size. */
+  var SERIF = '"Instrument Serif", "Times New Roman", serif';
+  var MONO = '"IBM Plex Mono", ui-monospace, monospace';
+  var HEAD_MAX = 104, HEAD_FLOOR = 76, HEAD_LINES = 3, HEAD_LINES_MAX = 5;
+  var HEAD_LH = 1.02, HEAD_LS = -0.02;
+  var MAX_WORDS = 14, MAX_WORD = 22, MAX_LABEL = 17;
+  var PAD_X = 0.55, PAD_Y = 0.32, PAD_X_MIN = 0.3, PAD_Y_MIN = 0.18; // plate padding, in ems
+
+  function font(style, size, family) { return style + ' 400 ' + size + 'px ' + family; }
+  function chars(t) { return Array.from(t); }
+
+  /* A measurer over a canvas context. Layout asks it for four things:
+     advance widths, the font's ascent and descent (CSS line boxes), and
+     two measured on rendered pixels: where a line's ink starts and ends,
+     and how tall a capital H is. Those two are read off a scratch canvas
+     rather than measureText's boxes, because what the eye centres is the
+     drawn ink, and Chrome's text antialiasing sits about half a pixel
+     outside the outline measureText reports. Edges are read to a fraction
+     of a pixel from coverage (an edge pixel 30% inked puts the edge 0.3px
+     into it). The node tests pass a fake with the same four methods. */
+  function measurer(ctx) {
+    var doc = ctx.canvas && ctx.canvas.ownerDocument, sheet = null;
+    function scratch(w, h) {
+      if (!sheet) sheet = doc.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      sheet.canvas.width = w;
+      sheet.canvas.height = h;
+      sheet.fillStyle = BLACK;
+      sheet.textBaseline = 'alphabetic';
+      return sheet;
+    }
+    // Inked extent of the alpha channel: per row (or column) the first and
+    // last pixel above a whisker of coverage, refined by that pixel's own coverage.
+    function edges(sx, w, h, across) {
+      var d = sx.getImageData(0, 0, w, h).data, lo = Infinity, hi = -Infinity, n = across ? h : w, m = across ? w : h;
+      for (var a = 0; a < n; a++) {
+        var first = -1, last = -1;
+        for (var b = 0; b < m; b++) {
+          if (d[((across ? a * w + b : b * w + a) * 4) + 3] > 5) { if (first < 0) first = b; last = b; }
+        }
+        if (first < 0) continue;
+        lo = Math.min(lo, first + 1 - d[((across ? a * w + first : first * w + a) * 4) + 3] / 255);
+        hi = Math.max(hi, last + d[((across ? a * w + last : last * w + a) * 4) + 3] / 255);
+      }
+      return { lo: lo, hi: hi };
+    }
+    var M = {
+      width: function (text, f) { ctx.font = f; return ctx.measureText(text).width; },
+      box: function (f) {
+        ctx.font = f;
+        var m = ctx.measureText('Hg'), a = m.fontBoundingBoxAscent, d = m.fontBoundingBoxDescent;
+        if (!(a > 0)) { a = m.actualBoundingBoxAscent * 1.1; d = m.actualBoundingBoxDescent * 1.4; }
+        return { ascent: a, descent: d };
+      },
+      // runs: [{ t, f, ls, x }], set from x = 0 on one baseline, as draw() sets them.
+      inkSpan: function (runs, size) {
+        var pad = Math.ceil(size), adv = 0;
+        runs.forEach(function (r) { adv = Math.max(adv, r.x + spacedWidth(M, r.t, r.f, r.ls)); });
+        var w = Math.ceil(adv) + 2 * pad, h = Math.ceil(2 * size) + 2, base = Math.ceil(1.4 * size), sx = scratch(w, h);
+        runs.forEach(function (r) { drawSpaced(sx, M, r.t, pad + r.x, base, r.f, r.ls); });
+        var e = edges(sx, w, h, true);
+        return e.lo > e.hi ? { left: 0, right: 0 } : { left: e.lo - pad, right: e.hi - pad };
+      },
+      capHeight: function (f, size) {
+        var w = Math.ceil(2 * size), h = Math.ceil(2 * size), base = Math.ceil(1.5 * size), sx = scratch(w, h);
+        sx.font = f;
+        sx.fillText('H', Math.ceil(size / 4), base);
+        var e = edges(sx, w, h, false);
+        return e.lo > e.hi ? 0.7 * size : base - e.lo;
+      }
+    };
+    return M;
+  }
+
+  // Letter-spacing by hand, from prefix widths so kerning survives: every
+  // browser that draws a canvas gets the same advances. Width counts the
+  // trailing spacing, as CSS does.
+  function spacedWidth(M, t, f, ls) { return t ? M.width(t, f) + chars(t).length * ls : 0; }
+  function glyphX(M, cs, i, f, ls) { return (i ? M.width(cs.slice(0, i).join(''), f) : 0) + i * ls; }
+
+  function smartQuotes(s) {
+    return s.replace(/\.\.\./g, '…')
+      .replace(/(^|[\s([{-])"/g, '$1“').replace(/"/g, '”')
+      .replace(/(^|[\s([{-])'/g, '$1‘').replace(/'/g, '’');
+  }
+  // The headline as words: smart punctuation, overlong words and headlines
+  // cut with an ellipsis, and the closing full stop decided.
+  function headlineWords(headline) {
+    var str = smartQuotes(String(headline == null ? '' : headline)).replace(/\s+/g, ' ').trim() || 'Mooch';
+    var words = str.split(' ').map(function (w) {
+      var c = chars(w);
+      return c.length > MAX_WORD ? c.slice(0, MAX_WORD - 1).join('') + '…' : w;
+    });
+    if (words.length > MAX_WORDS) {
+      words = words.slice(0, MAX_WORDS);
+      words[MAX_WORDS - 1] = words[MAX_WORDS - 1].replace(/[,;:.]+$/, '') + '…';
+    }
+    var stop = /[\p{L}\p{N}]$/u.test(words[words.length - 1]) ? '.' : '';
+    return { words: words, stop: stop };
+  }
+
+  // Balanced line breaks into n lines: the narrowest widest line, and on a
+  // near tie the evener set. With n > 1 the last line always has 2+ words.
+  function breakLines(N, n, widthOf) {
+    if (n > N || (n > 1 && N < n + 1)) return null;
+    var best = null;
+    (function walk(cuts, from, left) {
+      if (left === 1) {
+        if (n > 1 && N - from < 2) return;
+        var c = cuts.concat([from, N]), m = 0, v = 0, i;
+        for (i = 0; i < c.length - 1; i++) m = Math.max(m, widthOf(c[i], c[i + 1]));
+        for (i = 0; i < c.length - 1; i++) v += Math.pow(m - widthOf(c[i], c[i + 1]), 2);
+        if (!best || m < best.m - 1 || (m < best.m + 1 && v < best.v)) best = { m: m, v: v, c: c };
+        return;
+      }
+      for (var j = from + 1; j <= N - left + 1; j++) walk(cuts.concat([from]), j, left - 1);
+    })([], 0, n);
+    return best;
+  }
+
+  // Fit the headline: its ink no wider than maxW, its plate (ink plus the
+  // side padding) no wider than roomW, and lines plus plate padding no
+  // taller than maxH. Holding the plate inside roomW is what keeps dots
+  // showing either side of the words on Square and Instagram.
+  function fitHeadline(headline, s, maxW, roomW, maxH, M) {
+    var hw = headlineWords(headline), words = hw.words, N = words.length, last = N - 1, cache = {};
+    var ls100 = HEAD_LS * 100;
+    function parts(a, b) {
+      var isLast = b === N;
+      return { t: words.slice(a, isLast ? last : b).join(' ') + (isLast && last > a ? ' ' : ''), e: isLast ? words[last] + hw.stop : '' };
+    }
+    function widthOf(a, b) {
+      var k = a + ',' + b;
+      if (!(k in cache)) {
+        var p = parts(a, b);
+        cache[k] = spacedWidth(M, p.t, font('normal', 100, SERIF), ls100) + spacedWidth(M, p.e, font('italic', 100, SERIF), ls100);
+      }
+      return cache[k];
+    }
+    function sizeFor(b, n) {
+      return Math.min(HEAD_MAX * s, maxW * 100 / b.m, roomW / (b.m / 100 + 2 * PAD_X), maxH / (n * HEAD_LH + 2 * PAD_Y));
+    }
+    var pick = null, n, b, z;
+    for (n = 1; n <= HEAD_LINES && !pick; n++) {
+      b = breakLines(N, n, widthOf);
+      if (b && (z = sizeFor(b, n)) >= HEAD_FLOOR * s) pick = { size: z, c: b.c };
+    }
+    for (n = 1; n <= HEAD_LINES_MAX && !(pick && pick.size >= HEAD_FLOOR * s); n++) {
+      b = breakLines(N, n, widthOf);
+      if (b && (z = sizeFor(b, n)) > (pick ? pick.size + 0.01 : 0)) pick = { size: z, c: b.c };
+    }
+    var size = Math.floor(pick.size * 2) / 2, lines = [];
+    for (var i = 0; i < pick.c.length - 1; i++) {
+      var p = parts(pick.c[i], pick.c[i + 1]);
+      lines.push({ t: p.t, e: p.e, words: pick.c[i + 1] - pick.c[i] });
+    }
+    return { size: size, lines: lines };
+  }
+
+  // Ink extents of one headline line relative to its start x, with the
+  // roman part and the italic last word placed exactly as draw() places them.
+  function lineInk(ln, size, M) {
+    var ls = HEAD_LS * size, fN = font('normal', size, SERIF), wr = spacedWidth(M, ln.t, fN, ls);
+    var k = M.inkSpan([{ t: ln.t, f: fN, ls: ls, x: 0 }, { t: ln.e, f: font('italic', size, SERIF), ls: ls, x: wr }], size);
+    return { wr: wr, left: k.left, right: k.right };
+  }
+
+  /* ── Plates ────────────────────────────────────────────────────────────
+     A plate edge may never cross a dot or ring: each edge moves to the
+     nearest gap, in or out, but never closer to the words than a padding
+     floor. Obstacles are boxes around each mark, grown by AIR. */
+
+  // The edge position nearest `want` that is at or beyond `floor` (outward
+  // is dir: +1 for right and bottom edges, -1 for left and top) and outside
+  // every open interval in `blocked`. Ties go outward. Null if none.
+  function clearOf(want, floor, blocked, dir) {
+    var w = want * dir, f = floor * dir, iv = blocked.map(function (b) { return dir > 0 ? b : [-b[1], -b[0]]; });
+    var cands = [w, f], best = null;
+    iv.forEach(function (b) { cands.push(b[0], b[1]); });
+    cands.forEach(function (e) {
+      if (e < f - 1e-9) return;
+      if (iv.some(function (b) { return e > b[0] + 1e-9 && e < b[1] - 1e-9; })) return;
+      var d = Math.abs(e - w), bd = best === null ? Infinity : Math.abs(best - w);
+      if (d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && e > best)) best = e;
+    });
+    return best === null ? null : best * dir;
+  }
+  // Fold a span along the centre line: where an edge at distance d from the
+  // centre would cross it, on either side.
+  function fold(a, b) {
+    if (a < 0 && b > 0) return [0, Math.max(-a, b)];
+    return a >= 0 ? [a, b] : [-b, -a];
+  }
+  function markBoxes(A, ox, oy) {
+    var R = A.r + AIR;
+    return A.marks.map(function (m) { return { x0: m.x - ox - R, x1: m.x - ox + R, y0: m.y - oy - R, y1: m.y - oy + R }; });
+  }
+  // Whole cells (two columns, three rows) as obstacles: edges then land
+  // only in the gutters between cells and the gaps between tracks.
+  function cellBoxes(A, ox, oy) {
+    var hx = A.dp / 2 + A.r + AIR, hy = A.dp + A.r + AIR;
+    return A.cells.map(function (c) { return { x0: c.x - ox - hx, x1: c.x - ox + hx, y0: c.y - oy - hy, y1: c.y - oy + hy }; });
+  }
+
+  // Signed distance from (x, y) to a rounded box (negative inside).
+  function sdBox(x, y, z) {
+    var hx = (z.x1 - z.x0) / 2 - z.r, hy = (z.y1 - z.y0) / 2 - z.r;
+    var qx = Math.abs(x - (z.x0 + z.x1) / 2) - hx, qy = Math.abs(y - (z.y0 + z.y1) / 2) - hy;
+    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - z.r;
+  }
+  // Marks a box would cut: neither fully covered nor fully clear (with AIR).
+  function cutMarks(z, A) {
+    var R = A.r + AIR - 1e-6;
+    return A.marks.filter(function (m) { var d = sdBox(m.x, m.y, z); return d > -R && d < R; });
+  }
+
+  // The headline plate, mirror symmetric about the frame centre: half-width
+  // hw and half-height hh are each chosen against both sides at once.
+  // Gutters first (whole cells stay whole); a plate tall enough to reach a
+  // second track cannot sit in a gutter of both, because the tracks are
+  // staggered by half a cell, so then any gap between dots will do.
+  function solveHeadPlate(A, want, floor) {
+    // Each try must also stay inside the frame: past the last cell there is
+    // always "a gap", and a plate that wide is a band, not a plate. Only if
+    // neither fits does a plate wider than the frame (long words in a narrow
+    // frame) win over the grow-only fallback.
+    var tries = [cellBoxes(A, A.cx, A.cy), markBoxes(A, A.cx, A.cy)], loose = null;
+    for (var i = 0; i < tries.length; i++) {
+      var p = settleSymmetric(tries[i], want, floor), z = p && box(p);
+      if (!z || cutMarks(z, A).length) continue;
+      if (p.hw < A.cx && p.hh < A.cy) return z;
+      if (i === 1) loose = z;
+    }
+    if (loose) return loose;
+    var g = box(growSymmetric(tries[1], want.hw, want.hh));
+    g.fallback = true;
+    return g;
+    function box(q) { return { x0: A.cx - q.hw, x1: A.cx + q.hw, y0: A.cy - q.hh, y1: A.cy + q.hh, r: 0 }; }
+  }
+  function settleSymmetric(boxes, want, floor) {
+    var hw = want.hw, hh = want.hh;
+    for (var it = 0; it < 16; it++) {
+      var nhw = clearOf(want.hw, floor.hw, boxes.filter(function (o) { return o.y0 < hh && o.y1 > -hh; })
+        .map(function (o) { return fold(o.x0, o.x1); }), 1);
+      if (nhw === null) return null;
+      var nhh = clearOf(want.hh, floor.hh, boxes.filter(function (o) { return o.x0 < nhw && o.x1 > -nhw; })
+        .map(function (o) { return fold(o.y0, o.y1); }), 1);
+      if (nhh === null) return null;
+      if (nhw === hw && nhh === hh) return { hw: hw, hh: hh };
+      hw = nhw; hh = nhh;
+    }
+    return null;
+  }
+  // Last resort: grow outward to the next gap until nothing is cut.
+  function growSymmetric(boxes, hw, hh) {
+    for (var moved = true; moved;) {
+      moved = false;
+      boxes.forEach(function (o) {
+        var f;
+        if (o.y0 < hh && o.y1 > -hh && hw > (f = fold(o.x0, o.x1))[0] && hw < f[1]) { hw = f[1]; moved = true; }
+        if (o.x0 < hw && o.x1 > -hw && hh > (f = fold(o.y0, o.y1))[0] && hh < f[1]) { hh = f[1]; moved = true; }
+      });
+    }
+    return { hw: hw, hh: hh };
+  }
+
+  // A corner chip: each edge to its nearest gap, chips need no symmetry.
+  function solveChip(A, want, floor) {
+    var boxes = markBoxes(A, 0, 0), z = { x0: want.x0, x1: want.x1, y0: want.y0, y1: want.y1, r: 0 };
+    for (var it = 0; it < 16; it++) {
+      var ix = boxes.filter(function (o) { return o.y0 < z.y1 && o.y1 > z.y0; }).map(function (o) { return [o.x0, o.x1]; });
+      var x0 = clearOf(want.x0, floor.x0, ix, -1), x1 = clearOf(want.x1, floor.x1, ix, 1);
+      if (x0 === null || x1 === null) break;
+      var iy = boxes.filter(function (o) { return o.x0 < x1 && o.x1 > x0; }).map(function (o) { return [o.y0, o.y1]; });
+      var y0 = clearOf(want.y0, floor.y0, iy, -1), y1 = clearOf(want.y1, floor.y1, iy, 1);
+      if (y0 === null || y1 === null) break;
+      var same = x0 === z.x0 && x1 === z.x1 && y0 === z.y0 && y1 === z.y1;
+      z = { x0: x0, x1: x1, y0: y0, y1: y1, r: 0 };
+      if (same) break;
+    }
+    if (!cutMarks(z, A).length) return z;
+    for (var moved = true; moved;) {
+      moved = false;
+      boxes.forEach(function (o) {
+        if (o.y0 < z.y1 && o.y1 > z.y0) {
+          if (z.x0 > o.x0 && z.x0 < o.x1) { z.x0 = o.x0; moved = true; }
+          if (z.x1 > o.x0 && z.x1 < o.x1) { z.x1 = o.x1; moved = true; }
+        }
+        if (o.x0 < z.x1 && o.x1 > z.x0) {
+          if (z.y0 > o.y0 && z.y0 < o.y1) { z.y0 = o.y0; moved = true; }
+          if (z.y1 > o.y0 && z.y1 < o.y1) { z.y1 = o.y1; moved = true; }
+        }
+      });
+    }
+    z.fallback = true;
+    return z;
+  }
+  // With straight edges in gaps, only a rounded corner can still cut a dot.
+  // Ease the radius off until it does not (0 is always clean).
+  function settleRadius(z, r, A) {
+    r = Math.min(r, (z.x1 - z.x0) / 2, (z.y1 - z.y0) / 2);
+    while (r > 0 && cutMarks({ x0: z.x0, x1: z.x1, y0: z.y0, y1: z.y1, r: r }, A).length) r = Math.max(0, r - 1);
+    z.r = r;
+    return z;
+  }
+
+  /* ── Layout: art plus text geometry, no drawing ────────────────────────
+     inp: { headline, label, W, H, ground: 'seed' or a GROUNDS key, text }.
+     M: a measurer. The text layer reads the art, never the other way. */
+  function layout(inp, M) {
+    var W = inp.W, H = inp.H, seed = seedOf(inp.headline), A = art(seed, W, H), s = A.s;
+    var ground = inp.ground && GROUNDS[inp.ground] ? inp.ground : A.seedGround;
+    var out = { W: W, H: H, s: s, seed: seed, art: A, ground: ground, groundFromSeed: !GROUNDS[inp.ground], colours: colours(ground), text: null };
+    if (!inp.text) return out;
+
+    // Corner chips scale with height, capped by width so narrow frames keep room.
+    var cs = Math.min(s, W / 600), C0 = 26 * cs, chipH = 48 * cs, padX = 18 * cs, monoSize = 24 * cs;
+    var fMono = font('normal', monoSize, MONO);
+    var label = String(inp.label == null ? '' : inp.label).replace(/\s+/g, ' ').trim();
+    if (chars(label).length > MAX_LABEL) label = chars(label).slice(0, MAX_LABEL - 1).join('') + '…';
+    label = label.toUpperCase();
+    var labelW = label ? 28 * cs + 14 * cs + spacedWidth(M, label, fMono, 0.12 * monoSize) : 0;
+    var brandW = spacedWidth(M, 'mooch.agency', fMono, 0.02 * monoSize);
+
+    // The measure: ink at most 760 x s, the plate within the frame less its
+    // side margins, and the rows between the corner chips.
+    var cx = A.cx, cy = A.cy, side = 100 * Math.min(s, W / 960), gap = 12 * s;
+    var maxW = 760 * s, roomW = W - 2 * side;
+    var room = Math.min(cy - (C0 + chipH + gap), (H - C0 - chipH - gap) - cy), maxH = Math.max(2 * room, 40 * s);
+    var t = fitHeadline(inp.headline, s, maxW, roomW, maxH, M), size = t.size;
+
+    // Centre the words. Across: each line's ink, first glyph's left edge to
+    // last glyph's right edge, on cx. Down: the span from the first line's
+    // cap height to the last line's baseline, on cy. Browsers draw text on
+    // whole-pixel baselines, so baselines are whole pixels here too, chosen
+    // to put that span's centre as near cy as a whole pixel allows.
+    var lh = size * HEAD_LH, n = t.lines.length, fN = font('normal', size, SERIF);
+    var capH = M.capHeight(fN, size), fb = M.box(fN), drop = Math.round((n - 1) * lh);
+    var b1 = Math.round(cy - (drop - capH) / 2), off = (lh - (fb.ascent + fb.descent)) / 2 + fb.ascent, halfW = 0;
+    t.lines.forEach(function (ln, i) {
+      var k = lineInk(ln, size, M);
+      ln.x = cx - (k.left + k.right) / 2;
+      ln.wr = k.wr;
+      ln.y = b1 + Math.round(i * lh);
+      halfW = Math.max(halfW, cx - (ln.x + k.left), ln.x + k.right - cx);
+    });
+    // Line boxes (font ascent and descent, CSS-style), measured from the centre.
+    var bTop = b1 - off, bBot = bTop + n * lh, halfH = Math.max(cy - bTop, bBot - cy);
+
+    var plate = solveHeadPlate(A,
+      { hw: halfW + PAD_X * size, hh: halfH + PAD_Y * size },
+      { hw: halfW + PAD_X_MIN * size, hh: halfH + PAD_Y_MIN * size });
+    // Corner radius from the prototype's padding, eased off wherever it would cut a dot.
+    var padW = PAD_X * size, pyE = (PAD_Y - 0.14) * size, ph = 2 * halfH + 2 * PAD_Y * size;
+    settleRadius(plate, Math.round(Math.min(ph / 2, 0.9 * (padW + pyE + Math.sqrt(2 * padW * pyE)))), A);
+
+    var chips = [], padY = 10 * cs, lineH = 28 * cs;
+    if (label) {
+      chips.push(Object.assign(settleRadius(solveChip(A,
+        { x0: C0, y0: C0, x1: C0 + labelW + 2 * padX, y1: C0 + chipH },
+        { x0: C0 + padX - 10 * cs, x1: C0 + padX + labelW + 10 * cs, y0: C0 + padY - 6 * cs, y1: C0 + padY + lineH + 6 * cs }), 22 * cs, A),
+      { kind: 'label', w: labelW }));
+    }
+    var bx1 = W - C0, by1 = H - C0;
+    chips.push(Object.assign(settleRadius(solveChip(A,
+      { x0: bx1 - brandW - 2 * padX, y0: by1 - chipH, x1: bx1, y1: by1 },
+      { x0: bx1 - padX - brandW - 10 * cs, x1: bx1 - padX + 10 * cs, y0: by1 - padY - lineH - 6 * cs, y1: by1 - padY + 6 * cs }), 22 * cs, A),
+    { kind: 'brand', w: brandW }));
+
+    out.text = { size: size, lines: t.lines, cs: cs, monoSize: monoSize, label: label, plate: plate, chips: chips };
+    return out;
+  }
+
+  /* ── Drawing ───────────────────────────────────────────────────────────
+     opt.scale: device pixels per layout pixel (2 for the 2x PNG).
+     opt.text: draw the text layer (default: when the layout has one).
+     opt.glyphs === false: plates without words, used by the tests. */
+  function draw(ctx, L, opt) {
+    opt = opt || {};
+    var C = L.colours, k = opt.scale || 1;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(0, 0, L.W, L.H);
+    drawMarks(ctx, L, k);
+    var T = L.text;
+    if (opt.text === false || !T) return;
+
+    ctx.fillStyle = C.bg;
+    [T.plate].concat(T.chips).forEach(function (z) { roundedBox(ctx, z); ctx.fill(); });
+    if (opt.glyphs === false) return;
+
+    var M = measurer(ctx), ls = HEAD_LS * T.size, fN = font('normal', T.size, SERIF), fI = font('italic', T.size, SERIF);
+    ctx.fillStyle = C.head;
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    T.lines.forEach(function (ln) {
+      drawSpaced(ctx, M, ln.t, ln.x, ln.y, fN, ls);
+      drawSpaced(ctx, M, ln.e, ln.x + ln.wr, ln.y, fI, ls);
+    });
+
+    // Chip content, centred in its (possibly grown) chip.
+    var fMono = font('normal', T.monoSize, MONO), fb = M.box(fMono), cs = T.cs;
+    ctx.fillStyle = C.chip;
+    T.chips.forEach(function (c) {
+      var mx = (c.x0 + c.x1) / 2, my = (c.y0 + c.y1) / 2, x = mx - c.w / 2;
+      var y = my - 14 * cs + (28 * cs - (fb.ascent + fb.descent)) / 2 + fb.ascent;
+      if (c.kind === 'label') {
+        ctx.fillRect(x, my - cs, 28 * cs, 2 * cs);
+        drawSpaced(ctx, M, T.label, x + 42 * cs, y, fMono, 0.12 * T.monoSize);
+      } else {
+        drawSpaced(ctx, M, 'mooch.agency', x, y, fMono, 0.02 * T.monoSize);
+      }
+    });
+  }
+  function markPath(ctx, A, C, m, x, y) {
+    ctx.fillStyle = C.mark;
+    ctx.beginPath();
+    ctx.arc(x, y, A.r, 0, Math.PI * 2);
+    if (m.raised) {
+      ctx.globalAlpha = 1;
+      ctx.fill();
+    } else {
+      ctx.moveTo(x + A.r - A.ring, y);
+      ctx.arc(x, y, A.r - A.ring, 0, Math.PI * 2);
+      ctx.globalAlpha = RING_ALPHA;
+      ctx.fill('evenodd');
+    }
+  }
+  /* Each mark is drawn alone on a small tile, in the tile's own
+     coordinates, then copied in at a whole device pixel. Browsers rasterise
+     in single precision, so the same circle drawn 200px further from the
+     canvas origin, or cut by the canvas edge, can come out a level
+     different at its antialiased rim. On a tile every mark is drawn near
+     the origin and whole, so a narrow frame is an exact crop of a wide one
+     and the 2x PNG is exactly the frame twice as tall. The tile is opaque
+     (ground plus mark) and a few pixels bigger than the mark, never enough
+     to reach a neighbour. */
+  var tile = null;
+  function drawMarks(ctx, L, k) {
+    var A = L.art, C = L.colours, R = A.r * k, size = Math.ceil(2 * R) + 4;
+    if (!tile) tile = ctx.canvas.ownerDocument.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (tile.canvas.width !== size) { tile.canvas.width = size; tile.canvas.height = size; }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    A.marks.forEach(function (m) {
+      var ox = Math.floor(m.x * k - R) - 2, oy = Math.floor(m.y * k - R) - 2;
+      tile.setTransform(1, 0, 0, 1, 0, 0);
+      tile.globalAlpha = 1;
+      tile.clearRect(0, 0, size, size);
+      tile.fillStyle = C.bg;
+      tile.fillRect(0, 0, size, size);
+      tile.setTransform(k, 0, 0, k, 0, 0);
+      markPath(tile, A, C, m, m.x - ox / k, m.y - oy / k);
+      ctx.drawImage(tile.canvas, ox, oy);
+    });
+    ctx.restore();
+  }
+  function drawSpaced(ctx, M, t, x, y, f, ls) {
+    var cs = chars(t);
+    for (var i = 0; i < cs.length; i++) {
+      var gx = x + glyphX(M, cs, i, f, ls);
+      ctx.font = f;
+      ctx.fillText(cs[i], gx, y);
+    }
+  }
+  function roundedBox(ctx, z) {
+    var r = z.r || 0, x0 = z.x0, y0 = z.y0, x1 = z.x1, y1 = z.y1;
+    ctx.beginPath();
+    ctx.moveTo(x0 + r, y0);
+    ctx.lineTo(x1 - r, y0);
+    ctx.arcTo(x1, y0, x1, y0 + r, r);
+    ctx.lineTo(x1, y1 - r);
+    ctx.arcTo(x1, y1, x1 - r, y1, r);
+    ctx.lineTo(x0 + r, y1);
+    ctx.arcTo(x0, y1, x0, y1 - r, r);
+    ctx.lineTo(x0, y0 + r);
+    ctx.arcTo(x0, y0, x0 + r, y0, r);
+    ctx.closePath();
+  }
+
+  // The font strings the page must have loaded before the first draw.
+  function fontFaces(inp) {
+    var head = headlineWords(inp.headline), text = head.words.join(' ') + head.stop;
+    return [
+      { font: font('normal', 100, SERIF), text: text },
+      { font: font('italic', 100, SERIF), text: text },
+      { font: font('normal', 24, MONO), text: String(inp.label || '').toUpperCase() + 'mooch.agency…' }
+    ];
+  }
+
+  var api = {
+    PRESETS: PRESETS, GROUNDS: GROUNDS, GROUND_KEYS: GROUND_KEYS, MIN_SIDE: MIN_SIDE, MAX_SIDE: MAX_SIDE,
+    HEAD_MAX: HEAD_MAX, HEAD_FLOOR: HEAD_FLOOR,
+    seedOf: seedOf, lettersOf: lettersOf, headlineWords: headlineWords, art: art, layout: layout,
+    draw: draw, measurer: measurer, colours: colours, contrast: contrast, fontFaces: fontFaces,
+    // For the tests: the plate geometry's building blocks.
+    cutMarks: cutMarks, clearOf: clearOf, fold: fold
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else window.UnblockedBraille = api;
+})();
