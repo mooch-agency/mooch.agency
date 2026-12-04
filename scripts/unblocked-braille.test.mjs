@@ -86,10 +86,24 @@ test('every space is a full cell of six rings, and the loop repeats with one', (
   }
 });
 
+const PRESETS = B.PRESETS.map((p) => [p.w, p.h]);
+const TEXTS = HEADLINES.concat(['a', 'Supercalifragilisticexpialidocious', 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen']);
+const lay = (h, W, H, label = 'Essay') => B.layout({ headline: h, label, W, H, ground: 'seed', text: true }, M);
+// Every mark of a cell is either covered by a box or clear of it: a box
+// never hides part of a letter.
+function splitCells(L, z) {
+  const A = L.art, R = A.r + 2 * A.s;
+  return A.cells.filter((c) => {
+    const ms = A.marks.filter((m) => Math.abs(m.x - c.x) < A.dp && Math.abs(m.y - c.y) <= A.dp + 1e-6);
+    const inside = ms.filter((m) => m.x - R >= z.x0 - 1e-6 && m.x + R <= z.x1 + 1e-6 && m.y - R >= z.y0 - 1e-6 && m.y + R <= z.y1 + 1e-6).length;
+    return inside > 0 && inside < ms.length;
+  }).length;
+}
+
 test('plates: symmetric, no dot cut, no orphan, at every size', () => {
-  for (const h of HEADLINES.concat(['a', 'Supercalifragilisticexpialidocious', 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen'])) {
+  for (const h of TEXTS) {
     for (const [W, H] of SIZES) {
-      const L = B.layout({ headline: h, label: 'Essay', W, H, ground: 'seed', text: true }, M), T = L.text;
+      const L = lay(h, W, H), T = L.text;
       assert.ok(Math.abs(T.plate.x0 + T.plate.x1 - W) < 1e-6, `${h} ${W}x${H}: plate not centred across`);
       assert.ok(Math.abs(T.plate.y0 + T.plate.y1 - H) < 1e-6, `${h} ${W}x${H}: plate not centred down`);
       assert.equal(B.cutMarks(T.plate, L.art).length, 0, `${h} ${W}x${H}: plate cuts a dot`);
@@ -100,15 +114,57 @@ test('plates: symmetric, no dot cut, no orphan, at every size', () => {
   }
 });
 
-test('type: shrink to the floor before wrapping, then balanced lines', () => {
-  // Wide enough at the floor: one line, never wrapped.
-  const one = B.layout({ headline: 'Decide slow', W: 1920, H: 1080, text: true }, M).text;
+test('one design everywhere: every preset sets the headline exactly as Instagram does, scaled', () => {
+  for (const h of TEXTS) {
+    const ref = lay(h, 1080, 1350), r = ref.text, rs = ref.s;
+    for (const [W, H] of PRESETS) {
+      const L = lay(h, W, H), T = L.text, s = L.s;
+      assert.equal(T.units, r.units, `${h} ${W}x${H}: size`);
+      assert.deepEqual(T.lines.map((l) => l.t + l.e), r.lines.map((l) => l.t + l.e), `${h} ${W}x${H}: line breaks`);
+      for (const k of ['x0', 'x1', 'y0', 'y1']) {
+        const c = k[0] === 'x' ? L.art.cx : L.art.cy, rc = k[0] === 'x' ? ref.art.cx : ref.art.cy;
+        assert.ok(Math.abs((T.plate[k] - c) / s - (r.plate[k] - rc) / rs) < 1e-6, `${h} ${W}x${H}: plate ${k}`);
+      }
+      assert.ok(Math.abs(T.plate.r / s - r.plate.r / rs) < 1e-6, `${h} ${W}x${H}: plate corner`);
+    }
+  }
+});
+
+test('on the 4:5 reference: whole cells, the middle track only, a dot column left either side', () => {
+  for (const h of TEXTS) {
+    const L = lay(h, 1080, 1350), A = L.art, P = L.text.plate, s = L.s;
+    assert.equal(splitCells(L, P), 0, `${h}: plate splits a cell`);
+    assert.ok((P.y1 - A.cy) / s <= 200 - 48 - 17 + 1e-6, `${h}: plate reaches the outer tracks`);
+    const visible = A.marks.filter((m) => Math.abs(m.y - A.cy) < 1e-6 && m.x > P.x1 && m.x < L.W);
+    assert.ok(visible.length > 0, `${h}: no dot column visible beside the plate`);
+  }
+});
+
+test('chips snap to whole cells and keep their words inside the frame', () => {
+  for (const h of ['Decide slow', 'a']) {
+    for (const [W, H] of SIZES.concat([[320, 2600], [320, 3200]])) {
+      const L = lay(h, W, H, 'A long label here'), T = L.text;
+      for (const c of T.chips) {
+        assert.equal(splitCells(L, c), 0, `${W}x${H}: ${c.kind} chip splits a cell`);
+        assert.ok(c.tx >= 0 && c.tx + c.w <= W, `${W}x${H}: ${c.kind} words run off the frame`);
+      }
+    }
+  }
+});
+
+test('type: shrink to the floor before wrapping, balanced, no weak first line', () => {
+  const one = lay('ab', 1920, 1080).text;
   assert.equal(one.lines.length, 1);
-  assert.equal(one.size, B.HEAD_MAX * 2);
-  // Too wide for one line at the floor: wraps, and stays at or above it.
-  const two = B.layout({ headline: 'Decide slow and deliver fast', W: 1920, H: 1080, text: true }, M).text;
-  assert.ok(two.lines.length > 1);
-  assert.ok(two.size >= B.HEAD_FLOOR * 2);
+  assert.ok(one.units >= B.HEAD_FLOOR && one.units <= B.HEAD_MAX);
+  const ai = lay('Last week in AI #020', 1920, 1080).text.lines.map((l) => l.t + l.e);
+  assert.ok(!/^\S{1,4} ?$/.test(ai[0]), `weak first line: ${ai.join(' / ')}`);
+});
+
+test('a long single word shrinks before it is cut', () => {
+  const word = 'Supercalifragilisticexpialidocious';
+  const T = lay(word, 1920, 1080).text;
+  assert.equal(T.lines[0].e, word + '.', 'cut although it fits at or above the smallest size');
+  assert.ok(T.units >= B.HEAD_MIN);
 });
 
 test('headline words: one closing full stop, never doubled', () => {

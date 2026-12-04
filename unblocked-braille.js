@@ -12,12 +12,15 @@
       the scale and the width only reveals more or fewer cells either side.
       The seed picks the centre letter, the anchor and the ground; nothing
       the seed decides depends on the frame.
-   3. Text second. The headline sits on a solid plate in the ground colour,
-      its ink centred on the frame on both axes. Plate edges snap to gaps
-      between dots, so a dot is either fully covered or untouched, and the
-      lattice is mirror symmetric about the frame centre, so the plate is too:
-      the gap from the words to the nearest dot is the same left and right,
-      above and below.
+   3. Text second. The headline is set once, in design units, on the
+      narrowest preset shape (Instagram, 4:5) and reused at every size: its
+      size, line breaks and plate are an exact scale of that reference, and
+      a wider frame only shows more cells either side. It sits on a solid
+      plate in the ground colour, its ink centred on the frame on both axes.
+      Plates (and the corner chips) snap to whole cells, so no letter is
+      ever half hidden, and the lattice is mirror symmetric about the frame
+      centre, so the plate is too: the gap from the words to the nearest dot
+      is the same left and right, above and below.
 
    Layout (art, type fit, plates) is pure: it takes a text measurer and
    returns numbers. draw() is the only function that touches a canvas.
@@ -65,6 +68,7 @@
   // twice the position: the browser then rasterises them identically, with
   // no float rounding to nudge an antialiased edge by a level.
   function px(units, H) { return H * Math.round(units / UNIT_H * 1048576) / 1048576; }
+  function q64(v) { return Math.round(v * 64) / 64; }
 
   /* ── Proportions, in units of s = H / 540 ──────────────────────────────
      At 960 x 540 these are the F4-01 board. The three track centres sit at
@@ -77,7 +81,8 @@
   var TRACK_GAP = 200;   // between track centres
   var RING_W = 1.2;      // ring stroke, drawn inside the dot's edge so a ring and a dot have the same outline
   var RING_ALPHA = 0.3;
-  var AIR = 2;           // px at 1x between a plate edge and any dot it leaves visible
+  var AIR = 2;           // between a plate edge and any dot it leaves visible
+  var REF_ASPECT = 0.8;  // the headline is set on a frame this wide for its height: Instagram, 4:5
 
   // Six-dot braille, dots 1-2-3 down the left column and 4-5-6 down the right.
   var BRAILLE = {
@@ -212,17 +217,14 @@
 
   /* ── Type ──────────────────────────────────────────────────────────────
      Instrument Serif headline, last word italic and closed by a full stop
-     (unless it already ends on punctuation), curly quotes. The size scales
-     with s, so the words keep their relationship to the dots: 104 x s, the
-     top of the range the 27 Nov review settled on. A line that would
-     overflow the measure shrinks first, down to a floor of 76 x s (the
-     bottom of that range, where the cap height is still about two dots
-     tall); only below the floor does it wrap, to 2 or 3 balanced lines with
-     never one word alone on the last. If even 3 lines at the floor do not
-     fit, it takes whichever line count (up to 5) gives the biggest size. */
-  var SERIF = '"Instrument Serif", "Times New Roman", serif';
-  var MONO = '"IBM Plex Mono", ui-monospace, monospace';
-  var HEAD_MAX = 104, HEAD_FLOOR = 76, HEAD_LINES = 3, HEAD_LINES_MAX = 5;
+     (unless it already ends on punctuation), curly quotes. Sizes are in
+     design units (u, a 540-tall board): at most 104u, shrinking to a floor
+     of 76u (the 27 Nov review's range; at 76u a capital is still about two
+     dots tall) before it wraps, and never below 20u before a long word is
+     cut. designText() below sets all of it once. */
+  var SERIF = '"Unblocked Serif", "Instrument Serif", "Times New Roman", serif';
+  var MONO = '"Unblocked Mono", "IBM Plex Mono", ui-monospace, monospace';
+  var HEAD_MAX = 104, HEAD_FLOOR = 76, HEAD_MIN = 20, HEAD_LINES = 3, HEAD_LINES_MAX = 5;
   var HEAD_LH = 1.02, HEAD_LS = -0.02;
   var MAX_WORDS = 14, MAX_WORD = 22, MAX_LABEL = 17;
   var PAD_X = 0.55, PAD_Y = 0.32, PAD_X_MIN = 0.3, PAD_Y_MIN = 0.18; // plate padding, in ems
@@ -272,14 +274,17 @@
         if (!(a > 0)) { a = m.actualBoundingBoxAscent * 1.1; d = m.actualBoundingBoxDescent * 1.4; }
         return { ascent: a, descent: d };
       },
-      // runs: [{ t, f, ls, x }], set from x = 0 on one baseline, as draw() sets them.
-      inkSpan: function (runs, size) {
-        var pad = Math.ceil(size), adv = 0;
+      // runs: [{ t, f, ls, x }], set from x = phase on one baseline, as
+      // draw() sets them. phase is the line's fractional pixel position:
+      // glyphs land on a sub-pixel grid (colour emoji on whole pixels), so
+      // ink is measured where it will be drawn.
+      inkSpan: function (runs, size, phase) {
+        var pad = Math.ceil(size), adv = 0, at = pad + (phase || 0);
         runs.forEach(function (r) { adv = Math.max(adv, r.x + spacedWidth(M, r.t, r.f, r.ls)); });
-        var w = Math.ceil(adv) + 2 * pad, h = Math.ceil(2 * size) + 2, base = Math.ceil(1.4 * size), sx = scratch(w, h);
-        runs.forEach(function (r) { drawSpaced(sx, M, r.t, pad + r.x, base, r.f, r.ls); });
+        var w = Math.ceil(adv) + 2 * pad + 1, h = Math.ceil(2 * size) + 2, base = Math.ceil(1.4 * size), sx = scratch(w, h);
+        runs.forEach(function (r) { drawSpaced(sx, M, r.t, at + r.x, base, r.f, r.ls); });
         var e = edges(sx, w, h, true);
-        return e.lo > e.hi ? { left: 0, right: 0 } : { left: e.lo - pad, right: e.hi - pad };
+        return e.lo > e.hi ? { left: 0, right: 0 } : { left: e.lo - at, right: e.hi - at };
       },
       capHeight: function (f, size) {
         var w = Math.ceil(2 * size), h = Math.ceil(2 * size), base = Math.ceil(1.5 * size), sx = scratch(w, h);
@@ -303,14 +308,20 @@
       .replace(/(^|[\s([{-])"/g, '$1“').replace(/"/g, '”')
       .replace(/(^|[\s([{-])'/g, '$1‘').replace(/'/g, '’');
   }
-  // The headline as words: smart punctuation, overlong words and headlines
-  // cut with an ellipsis, and the closing full stop decided.
-  function headlineWords(headline) {
+  // The headline as words: smart punctuation, a headline over 14 words cut
+  // there with an ellipsis, and the closing full stop decided. Words over
+  // 22 characters are cut only when `cut` is set, which designText() does
+  // only if the headline would otherwise go below HEAD_MIN: a long word
+  // shrinks first.
+  function headlineWords(headline, cut) {
     var str = smartQuotes(String(headline == null ? '' : headline)).replace(/\s+/g, ' ').trim() || 'Mooch';
-    var words = str.split(' ').map(function (w) {
-      var c = chars(w);
-      return c.length > MAX_WORD ? c.slice(0, MAX_WORD - 1).join('') + '…' : w;
-    });
+    var words = str.split(' ');
+    if (cut) {
+      words = words.map(function (w) {
+        var c = chars(w);
+        return c.length > MAX_WORD ? c.slice(0, MAX_WORD - 1).join('') + '…' : w;
+      });
+    }
     if (words.length > MAX_WORDS) {
       words = words.slice(0, MAX_WORDS);
       words[MAX_WORDS - 1] = words[MAX_WORDS - 1].replace(/[,;:.]+$/, '') + '…';
@@ -321,67 +332,38 @@
 
   // Balanced line breaks into n lines: the narrowest widest line, and on a
   // near tie the evener set. With n > 1 the last line always has 2+ words.
-  function breakLines(N, n, widthOf) {
+  // A line that is one short word (four characters or fewer, like "Last"
+  // in "Last / week in / AI #020.") is a weak break, used only when no
+  // other break exists.
+  function breakLines(words, n, widthOf) {
+    var N = words.length;
     if (n > N || (n > 1 && N < n + 1)) return null;
-    var best = null;
-    (function walk(cuts, from, left) {
-      if (left === 1) {
-        if (n > 1 && N - from < 2) return;
-        var c = cuts.concat([from, N]), m = 0, v = 0, i;
-        for (i = 0; i < c.length - 1; i++) m = Math.max(m, widthOf(c[i], c[i + 1]));
-        for (i = 0; i < c.length - 1; i++) v += Math.pow(m - widthOf(c[i], c[i + 1]), 2);
-        if (!best || m < best.m - 1 || (m < best.m + 1 && v < best.v)) best = { m: m, v: v, c: c };
-        return;
-      }
-      for (var j = from + 1; j <= N - left + 1; j++) walk(cuts.concat([from]), j, left - 1);
-    })([], 0, n);
-    return best;
-  }
-
-  // Fit the headline: its ink no wider than maxW, its plate (ink plus the
-  // side padding) no wider than roomW, and lines plus plate padding no
-  // taller than maxH. Holding the plate inside roomW is what keeps dots
-  // showing either side of the words on Square and Instagram.
-  function fitHeadline(headline, s, maxW, roomW, maxH, M) {
-    var hw = headlineWords(headline), words = hw.words, N = words.length, last = N - 1, cache = {};
-    var ls100 = HEAD_LS * 100;
-    function parts(a, b) {
-      var isLast = b === N;
-      return { t: words.slice(a, isLast ? last : b).join(' ') + (isLast && last > a ? ' ' : ''), e: isLast ? words[last] + hw.stop : '' };
+    function search(strict) {
+      var best = null;
+      (function walk(cuts, from, left) {
+        if (left === 1) {
+          if (n > 1 && N - from < 2) return;
+          var c = cuts.concat([from, N]), m = 0, v = 0, i;
+          if (strict && n > 1) {
+            for (i = 0; i < c.length - 2; i++) if (c[i + 1] - c[i] === 1 && chars(words[c[i]]).length <= 4) return;
+          }
+          for (i = 0; i < c.length - 1; i++) m = Math.max(m, widthOf(c[i], c[i + 1]));
+          for (i = 0; i < c.length - 1; i++) v += Math.pow(m - widthOf(c[i], c[i + 1]), 2);
+          if (!best || m < best.m - 1 || (m < best.m + 1 && v < best.v)) best = { m: m, v: v, c: c, weak: !strict };
+          return;
+        }
+        for (var j = from + 1; j <= N - left + 1; j++) walk(cuts.concat([from]), j, left - 1);
+      })([], 0, n);
+      return best;
     }
-    function widthOf(a, b) {
-      var k = a + ',' + b;
-      if (!(k in cache)) {
-        var p = parts(a, b);
-        cache[k] = spacedWidth(M, p.t, font('normal', 100, SERIF), ls100) + spacedWidth(M, p.e, font('italic', 100, SERIF), ls100);
-      }
-      return cache[k];
-    }
-    function sizeFor(b, n) {
-      return Math.min(HEAD_MAX * s, maxW * 100 / b.m, roomW / (b.m / 100 + 2 * PAD_X), maxH / (n * HEAD_LH + 2 * PAD_Y));
-    }
-    var pick = null, n, b, z;
-    for (n = 1; n <= HEAD_LINES && !pick; n++) {
-      b = breakLines(N, n, widthOf);
-      if (b && (z = sizeFor(b, n)) >= HEAD_FLOOR * s) pick = { size: z, c: b.c };
-    }
-    for (n = 1; n <= HEAD_LINES_MAX && !(pick && pick.size >= HEAD_FLOOR * s); n++) {
-      b = breakLines(N, n, widthOf);
-      if (b && (z = sizeFor(b, n)) > (pick ? pick.size + 0.01 : 0)) pick = { size: z, c: b.c };
-    }
-    var size = Math.floor(pick.size * 2) / 2, lines = [];
-    for (var i = 0; i < pick.c.length - 1; i++) {
-      var p = parts(pick.c[i], pick.c[i + 1]);
-      lines.push({ t: p.t, e: p.e, words: pick.c[i + 1] - pick.c[i] });
-    }
-    return { size: size, lines: lines };
+    return search(true) || search(false);
   }
 
   // Ink extents of one headline line relative to its start x, with the
   // roman part and the italic last word placed exactly as draw() places them.
-  function lineInk(ln, size, M) {
-    var ls = HEAD_LS * size, fN = font('normal', size, SERIF), wr = spacedWidth(M, ln.t, fN, ls);
-    var k = M.inkSpan([{ t: ln.t, f: fN, ls: ls, x: 0 }, { t: ln.e, f: font('italic', size, SERIF), ls: ls, x: wr }], size);
+  function lineInk(ln, size, M, phase) {
+    var ls = HEAD_LS * size, fN = font('normal', size, SERIF), wr = q64(spacedWidth(M, ln.t, fN, ls));
+    var k = M.inkSpan([{ t: ln.t, f: fN, ls: ls, x: 0 }, { t: ln.e, f: font('italic', size, SERIF), ls: ls, x: wr }], size, phase);
     return { wr: wr, left: k.left, right: k.right };
   }
 
@@ -391,14 +373,16 @@
      floor. Obstacles are boxes around each mark, grown by AIR. */
 
   // The edge position nearest `want` that is at or beyond `floor` (outward
-  // is dir: +1 for right and bottom edges, -1 for left and top) and outside
-  // every open interval in `blocked`. Ties go outward. Null if none.
-  function clearOf(want, floor, blocked, dir) {
-    var w = want * dir, f = floor * dir, iv = blocked.map(function (b) { return dir > 0 ? b : [-b[1], -b[0]]; });
+  // is dir: +1 for right and bottom edges, -1 for left and top), no further
+  // out than `most` if given, and outside every open interval in `blocked`.
+  // Ties go outward. Null if there is none.
+  function clearOf(want, floor, blocked, dir, most) {
+    var w = want * dir, f = floor * dir, cap = most == null ? Infinity : most * dir;
+    var iv = blocked.map(function (b) { return dir > 0 ? b : [-b[1], -b[0]]; });
     var cands = [w, f], best = null;
     iv.forEach(function (b) { cands.push(b[0], b[1]); });
     cands.forEach(function (e) {
-      if (e < f - 1e-9) return;
+      if (e < f - 1e-9 || e > cap + 1e-9) return;
       if (iv.some(function (b) { return e > b[0] + 1e-9 && e < b[1] - 1e-9; })) return;
       var d = Math.abs(e - w), bd = best === null ? Infinity : Math.abs(best - w);
       if (d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && e > best)) best = e;
@@ -412,13 +396,14 @@
     return a >= 0 ? [a, b] : [-b, -a];
   }
   function markBoxes(A, ox, oy) {
-    var R = A.r + AIR;
+    var R = A.r + AIR * A.s;
     return A.marks.map(function (m) { return { x0: m.x - ox - R, x1: m.x - ox + R, y0: m.y - oy - R, y1: m.y - oy + R }; });
   }
   // Whole cells (two columns, three rows) as obstacles: edges then land
-  // only in the gutters between cells and the gaps between tracks.
+  // only in the gutters between cells and the gaps between tracks. The
+  // hundredth of a pixel covers the snapping of dot positions (see px()).
   function cellBoxes(A, ox, oy) {
-    var hx = A.dp / 2 + A.r + AIR, hy = A.dp + A.r + AIR;
+    var hx = A.dp / 2 + A.r + AIR * A.s + 0.01, hy = A.dp + A.r + AIR * A.s + 0.01;
     return A.cells.map(function (c) { return { x0: c.x - ox - hx, x1: c.x - ox + hx, y0: c.y - oy - hy, y1: c.y - oy + hy }; });
   }
 
@@ -430,41 +415,21 @@
   }
   // Marks a box would cut: neither fully covered nor fully clear (with AIR).
   function cutMarks(z, A) {
-    var R = A.r + AIR - 1e-6;
+    var R = A.r + AIR * A.s - 1e-6;
     return A.marks.filter(function (m) { var d = sdBox(m.x, m.y, z); return d > -R && d < R; });
   }
 
-  // The headline plate, mirror symmetric about the frame centre: half-width
-  // hw and half-height hh are each chosen against both sides at once.
-  // Gutters first (whole cells stay whole); a plate tall enough to reach a
-  // second track cannot sit in a gutter of both, because the tracks are
-  // staggered by half a cell, so then any gap between dots will do.
-  function solveHeadPlate(A, want, floor) {
-    // Each try must also stay inside the frame: past the last cell there is
-    // always "a gap", and a plate that wide is a band, not a plate. Only if
-    // neither fits does a plate wider than the frame (long words in a narrow
-    // frame) win over the grow-only fallback.
-    var tries = [cellBoxes(A, A.cx, A.cy), markBoxes(A, A.cx, A.cy)], loose = null;
-    for (var i = 0; i < tries.length; i++) {
-      var p = settleSymmetric(tries[i], want, floor), z = p && box(p);
-      if (!z || cutMarks(z, A).length) continue;
-      if (p.hw < A.cx && p.hh < A.cy) return z;
-      if (i === 1) loose = z;
-    }
-    if (loose) return loose;
-    var g = box(growSymmetric(tries[1], want.hw, want.hh));
-    g.fallback = true;
-    return g;
-    function box(q) { return { x0: A.cx - q.hw, x1: A.cx + q.hw, y0: A.cy - q.hh, y1: A.cy + q.hh, r: 0 }; }
-  }
-  function settleSymmetric(boxes, want, floor) {
+  // A plate mirror symmetric about the centre: half-width hw and
+  // half-height hh, each chosen against both sides at once and kept within
+  // `most`. Boxes are relative to the centre.
+  function settleSymmetric(boxes, want, floor, most) {
     var hw = want.hw, hh = want.hh;
     for (var it = 0; it < 16; it++) {
       var nhw = clearOf(want.hw, floor.hw, boxes.filter(function (o) { return o.y0 < hh && o.y1 > -hh; })
-        .map(function (o) { return fold(o.x0, o.x1); }), 1);
+        .map(function (o) { return fold(o.x0, o.x1); }), 1, most.hw);
       if (nhw === null) return null;
       var nhh = clearOf(want.hh, floor.hh, boxes.filter(function (o) { return o.x0 < nhw && o.x1 > -nhw; })
-        .map(function (o) { return fold(o.y0, o.y1); }), 1);
+        .map(function (o) { return fold(o.y0, o.y1); }), 1, most.hh);
       if (nhh === null) return null;
       if (nhw === hw && nhh === hh) return { hw: hw, hh: hh };
       hw = nhw; hh = nhh;
@@ -484,9 +449,13 @@
     return { hw: hw, hh: hh };
   }
 
-  // A corner chip: each edge to its nearest gap, chips need no symmetry.
+  // A corner chip: each edge to its nearest gutter, no symmetry needed.
+  // Chips snap to whole cells, like the headline plate: a cell with some of
+  // its dots hidden reads as a different letter. The chip may grow well past
+  // its words (over a whole track, or off the frame edge); the words stay
+  // where they were set, inside the frame margins.
   function solveChip(A, want, floor) {
-    var boxes = markBoxes(A, 0, 0), z = { x0: want.x0, x1: want.x1, y0: want.y0, y1: want.y1, r: 0 };
+    var boxes = cellBoxes(A, 0, 0), z = { x0: want.x0, x1: want.x1, y0: want.y0, y1: want.y1, r: 0 };
     for (var it = 0; it < 16; it++) {
       var ix = boxes.filter(function (o) { return o.y0 < z.y1 && o.y1 > z.y0; }).map(function (o) { return [o.x0, o.x1]; });
       var x0 = clearOf(want.x0, floor.x0, ix, -1), x1 = clearOf(want.x1, floor.x1, ix, 1);
@@ -524,6 +493,114 @@
     return z;
   }
 
+  /* ── The headline, set once in design units ────────────────────────────
+     One design everywhere (Tahi, 4 Dec 2026): the headline's size, its line
+     breaks and its plate are set on a reference frame, the narrowest preset
+     shape (Instagram, 4:5, so 432 x 540u), and reused unchanged at every
+     size, scaled by s. A wider frame only shows more cells either side. A
+     custom frame narrower than 4:5 is its own reference, so the words fit.
+     On the reference:
+       - the plate snaps to whole cells, stays inside the middle track (never
+         into the top or bottom one), and leaves at least one dot column of
+         the middle track visible either side, inside the frame;
+       - the size is the largest that allows, up to 104u: one line shrinks to
+         the 76u floor first, then 2 or 3 balanced lines (fewest first, no
+         orphan, no weak break) are tried the same way;
+       - if nothing fits at the floor, the biggest size below it wins (up to
+         5 lines), and only below 20u are words over 22 characters cut.
+     Ink widths are measured once at 100px and scaled, so nothing here
+     depends on the frame's pixel size. Sizes step in half units. */
+  function designText(seed, headline, refW, M) {
+    var R = art(seed, refW, UNIT_H), ls = HEAD_LS * 100;
+    var fN = font('normal', 100, SERIF), fI = font('italic', 100, SERIF), fb = M.box(fN), cap = M.capHeight(fN, 100);
+    var cols = R.marks.filter(function (m) { return Math.abs(m.y - R.cy) < 1e-9 && Math.abs(m.x - R.cx) <= refW / 2; })
+      .map(function (m) { return Math.abs(m.x - R.cx); });
+    // most: how far the plate may reach. inkMax: how wide the words may be
+    // (half, with the plate's least padding). With a dot column inside the
+    // frame they are the same limit. A custom frame narrower than one cell
+    // has no column to keep, so there the words fit the frame and the plate
+    // may run past its edges.
+    var col = cols.length ? Math.max.apply(null, cols) - R.r - AIR : null;
+    var most = { hw: col === null ? Infinity : col, hh: TRACK_GAP - DOT_PITCH - DOT_R - AIR };
+    var inkMax = col === null ? refW / 2 : col;
+    var cells = cellBoxes(R, R.cx, R.cy);
+    function box(p) { return { x0: R.cx - p.hw, x1: R.cx + p.hw, y0: R.cy - p.hh, y1: R.cy + p.hh, r: 0 }; }
+
+    function attempt(cut, lowest) {
+      var hw = headlineWords(headline, cut), words = hw.words, N = words.length, last = N - 1, cache = {};
+      function parts(a, b) {
+        var isLast = b === N;
+        return { t: words.slice(a, isLast ? last : b).join(' ') + (isLast && last > a ? ' ' : ''), e: isLast ? words[last] + hw.stop : '' };
+      }
+      function widthOf(a, b) {
+        var k = a + ',' + b;
+        if (!(k in cache)) { var p = parts(a, b); cache[k] = spacedWidth(M, p.t, fN, ls) + spacedWidth(M, p.e, fI, ls); }
+        return cache[k];
+      }
+      // n lines at 100px: the lines, the widest ink half-width, and the
+      // half-height of the line boxes about the cap-to-baseline centre.
+      function shape(n) {
+        var b = breakLines(words, n, widthOf);
+        if (!b) return null;
+        var lines = [], half = 0;
+        for (var i = 0; i < b.c.length - 1; i++) {
+          var p = parts(b.c[i], b.c[i + 1]), wr = spacedWidth(M, p.t, fN, ls);
+          var k = M.inkSpan([{ t: p.t, f: fN, ls: ls, x: 0 }, { t: p.e, f: fI, ls: ls, x: wr }], 100);
+          half = Math.max(half, (k.right - k.left) / 2);
+          lines.push({ t: p.t, e: p.e, words: b.c[i + 1] - b.c[i] });
+        }
+        var weak = b.weak && n > 1;
+        var lh = 100 * HEAD_LH, b1 = (cap - (n - 1) * lh) / 2, top = b1 - ((lh - (fb.ascent + fb.descent)) / 2 + fb.ascent);
+        return { lines: lines, half: half, halfH: Math.max(-top, top + n * lh), weak: weak };
+      }
+      function plateAt(sh, z) {
+        var k = z / 100;
+        var want = { hw: sh.half * k + PAD_X * z, hh: sh.halfH * k + PAD_Y * z };
+        var floor = { hw: sh.half * k + PAD_X_MIN * z, hh: sh.halfH * k + PAD_Y_MIN * z };
+        if (floor.hw > inkMax || floor.hh > most.hh) return null;
+        var p = settleSymmetric(cells, want, floor, most);
+        return p && !cutMarks(box(p), R).length ? p : null;
+      }
+      function largest(sh, hi, lo) {
+        for (var z = Math.floor(hi * 2) / 2; z >= lo; z -= 0.5) { var p = plateAt(sh, z); if (p) return { size: z, plate: p, lines: sh.lines }; }
+        return null;
+      }
+      function ceiling(sh) { return Math.min(HEAD_MAX, inkMax / (sh.half / 100 + PAD_X_MIN), most.hh / (sh.halfH / 100 + PAD_Y_MIN)); }
+      var shapes = [], n, r, pick = null;
+      for (n = 1; n <= HEAD_LINES_MAX; n++) shapes[n] = shape(n);
+      // At the floor or above: fewest lines first, never a weak break.
+      for (n = 1; n <= HEAD_LINES; n++) {
+        if (shapes[n] && !shapes[n].weak && (r = largest(shapes[n], ceiling(shapes[n]), HEAD_FLOOR))) return r;
+      }
+      // Below it: the biggest size, from breaks that are not weak if any fit.
+      [false, true].forEach(function (weak) {
+        if (pick) return;
+        for (n = 1; n <= HEAD_LINES_MAX; n++) {
+          var sh = shapes[n];
+          if (!sh || sh.weak !== weak) continue;
+          // Weak breaks were not tried above the floor, so they may go up to the top size.
+          if ((r = largest(sh, Math.min(ceiling(sh), weak ? HEAD_MAX : HEAD_FLOOR - 0.5), lowest)) && (!pick || r.size > pick.size)) pick = r;
+        }
+      });
+      return pick;
+    }
+    var d = attempt(false, HEAD_MIN) || attempt(true, HEAD_MIN) || attempt(true, 0.5);
+    if (!d) {
+      // A custom frame so narrow that no plate can snap inside it: one line
+      // at HEAD_MIN on a plate grown out to the next gaps, wherever they are.
+      var hw = headlineWords(headline, true), ws = hw.words, ln = {
+        t: ws.slice(0, -1).join(' ') + (ws.length > 1 ? ' ' : ''), e: ws[ws.length - 1] + hw.stop, words: ws.length
+      };
+      var half = (spacedWidth(M, ln.t, fN, ls) + spacedWidth(M, ln.e, fI, ls)) * HEAD_MIN / 200;
+      d = { size: HEAD_MIN, lines: [ln], fallback: true,
+        plate: growSymmetric(markBoxes(R, R.cx, R.cy), half + PAD_X * HEAD_MIN, (cap / 100 + 2 * PAD_Y) * HEAD_MIN) };
+    }
+    // Corner radius from the prototype's padding, eased off wherever it would cut a dot.
+    var z0 = box(d.plate), padW = PAD_X * d.size, pyE = (PAD_Y - 0.14) * d.size;
+    settleRadius(z0, Math.round(Math.min(d.plate.hh, 0.9 * (padW + pyE + Math.sqrt(2 * padW * pyE)))), R);
+    return { size: d.size, lines: d.lines, hw: d.plate.hw, hh: d.plate.hh, r: z0.r, fallback: !!d.fallback };
+  }
+
   /* ── Layout: art plus text geometry, no drawing ────────────────────────
      inp: { headline, label, W, H, ground: 'seed' or a GROUNDS key, text }.
      M: a measurer. The text layer reads the art, never the other way. */
@@ -533,61 +610,55 @@
     var out = { W: W, H: H, s: s, seed: seed, art: A, ground: ground, groundFromSeed: !GROUNDS[inp.ground], colours: colours(ground), text: null };
     if (!inp.text) return out;
 
-    // Corner chips scale with height, capped by width so narrow frames keep room.
-    var cs = Math.min(s, W / 600), C0 = 26 * cs, chipH = 48 * cs, padX = 18 * cs, monoSize = 24 * cs;
+    // The headline: set once in design units, scaled by s.
+    var D = designText(seed, inp.headline, Math.min(UNIT_H * REF_ASPECT, W * UNIT_H / H), M);
+    var cx = A.cx, cy = A.cy, size = D.size * s, lines = D.lines.map(function (l) { return { t: l.t, e: l.e, words: l.words }; });
+
+    // Centre the words at this pixel size. Across: each line's drawn ink on
+    // cx. Down: the first line's cap height to the last line's baseline on
+    // cy. Browsers draw text on whole-pixel baselines, so baselines are
+    // whole pixels, as near centre as that allows. Positions are kept to
+    // 1/64 px, which is exact for the browser at any distance from the
+    // canvas origin, so a wider frame moves the words by whole pixels only.
+    var lh = size * HEAD_LH, n = lines.length, fN = font('normal', size, SERIF);
+    var capH = M.capHeight(fN, size), drop = Math.round((n - 1) * lh), b1 = Math.round(cy - (drop - capH) / 2);
+    lines.forEach(function (ln, i) {
+      // Centre, then re-measure at the position found (glyphs land on a
+      // sub-pixel grid, colour emoji on whole pixels) and keep whichever
+      // candidate's own measurement sits nearest the centre.
+      var best = null, x = cx;
+      for (var pass = 0; pass < 3; pass++) {
+        var k = lineInk(ln, size, M, x - Math.floor(x)), err = Math.abs(x + (k.left + k.right) / 2 - cx);
+        if (pass && (!best || err < best.err)) best = { x: x, err: err, wr: k.wr };
+        x = q64(cx - (k.left + k.right) / 2);
+      }
+      ln.x = best.x;
+      ln.wr = best.wr;
+      ln.y = b1 + Math.round(i * lh);
+    });
+    var plate = { x0: cx - D.hw * s, x1: cx + D.hw * s, y0: cy - D.hh * s, y1: cy + D.hh * s, r: D.r * s, fallback: D.fallback };
+
+    // Corner chips scale with height, capped by width so narrow frames keep
+    // room. Their words sit at fixed corner positions inside the frame
+    // margins; the chip behind them grows out to whole cells.
+    var cs = Math.min(s, W / 600), C0 = 26 * cs, chipH = 48 * cs, padX = 18 * cs, monoSize = 24 * cs, padY = 10 * cs, lineH = 28 * cs;
     var fMono = font('normal', monoSize, MONO);
     var label = String(inp.label == null ? '' : inp.label).replace(/\s+/g, ' ').trim();
     if (chars(label).length > MAX_LABEL) label = chars(label).slice(0, MAX_LABEL - 1).join('') + '…';
     label = label.toUpperCase();
     var labelW = label ? 28 * cs + 14 * cs + spacedWidth(M, label, fMono, 0.12 * monoSize) : 0;
     var brandW = spacedWidth(M, 'mooch.agency', fMono, 0.02 * monoSize);
-
-    // The measure: ink at most 760 x s, the plate within the frame less its
-    // side margins, and the rows between the corner chips.
-    var cx = A.cx, cy = A.cy, side = 100 * Math.min(s, W / 960), gap = 12 * s;
-    var maxW = 760 * s, roomW = W - 2 * side;
-    var room = Math.min(cy - (C0 + chipH + gap), (H - C0 - chipH - gap) - cy), maxH = Math.max(2 * room, 40 * s);
-    var t = fitHeadline(inp.headline, s, maxW, roomW, maxH, M), size = t.size;
-
-    // Centre the words. Across: each line's ink, first glyph's left edge to
-    // last glyph's right edge, on cx. Down: the span from the first line's
-    // cap height to the last line's baseline, on cy. Browsers draw text on
-    // whole-pixel baselines, so baselines are whole pixels here too, chosen
-    // to put that span's centre as near cy as a whole pixel allows.
-    var lh = size * HEAD_LH, n = t.lines.length, fN = font('normal', size, SERIF);
-    var capH = M.capHeight(fN, size), fb = M.box(fN), drop = Math.round((n - 1) * lh);
-    var b1 = Math.round(cy - (drop - capH) / 2), off = (lh - (fb.ascent + fb.descent)) / 2 + fb.ascent, halfW = 0;
-    t.lines.forEach(function (ln, i) {
-      var k = lineInk(ln, size, M);
-      ln.x = cx - (k.left + k.right) / 2;
-      ln.wr = k.wr;
-      ln.y = b1 + Math.round(i * lh);
-      halfW = Math.max(halfW, cx - (ln.x + k.left), ln.x + k.right - cx);
-    });
-    // Line boxes (font ascent and descent, CSS-style), measured from the centre.
-    var bTop = b1 - off, bBot = bTop + n * lh, halfH = Math.max(cy - bTop, bBot - cy);
-
-    var plate = solveHeadPlate(A,
-      { hw: halfW + PAD_X * size, hh: halfH + PAD_Y * size },
-      { hw: halfW + PAD_X_MIN * size, hh: halfH + PAD_Y_MIN * size });
-    // Corner radius from the prototype's padding, eased off wherever it would cut a dot.
-    var padW = PAD_X * size, pyE = (PAD_Y - 0.14) * size, ph = 2 * halfH + 2 * PAD_Y * size;
-    settleRadius(plate, Math.round(Math.min(ph / 2, 0.9 * (padW + pyE + Math.sqrt(2 * padW * pyE)))), A);
-
-    var chips = [], padY = 10 * cs, lineH = 28 * cs;
-    if (label) {
-      chips.push(Object.assign(settleRadius(solveChip(A,
-        { x0: C0, y0: C0, x1: C0 + labelW + 2 * padX, y1: C0 + chipH },
-        { x0: C0 + padX - 10 * cs, x1: C0 + padX + labelW + 10 * cs, y0: C0 + padY - 6 * cs, y1: C0 + padY + lineH + 6 * cs }), 22 * cs, A),
-      { kind: 'label', w: labelW }));
+    function chip(kind, w, x0, y0) {
+      var z = solveChip(A,
+        { x0: x0, y0: y0, x1: x0 + w + 2 * padX, y1: y0 + chipH },
+        { x0: x0 + padX - 10 * cs, x1: x0 + padX + w + 10 * cs, y0: y0 + padY - 6 * cs, y1: y0 + padY + lineH + 6 * cs });
+      return Object.assign(settleRadius(z, 22 * cs, A), { kind: kind, w: w, tx: x0 + padX, ty: y0 + chipH / 2 });
     }
-    var bx1 = W - C0, by1 = H - C0;
-    chips.push(Object.assign(settleRadius(solveChip(A,
-      { x0: bx1 - brandW - 2 * padX, y0: by1 - chipH, x1: bx1, y1: by1 },
-      { x0: bx1 - padX - brandW - 10 * cs, x1: bx1 - padX + 10 * cs, y0: by1 - padY - lineH - 6 * cs, y1: by1 - padY + 6 * cs }), 22 * cs, A),
-    { kind: 'brand', w: brandW }));
+    var chips = [];
+    if (label) chips.push(chip('label', labelW, C0, C0));
+    chips.push(chip('brand', brandW, W - C0 - brandW - 2 * padX, H - C0 - chipH));
 
-    out.text = { size: size, lines: t.lines, cs: cs, monoSize: monoSize, label: label, plate: plate, chips: chips };
+    out.text = { size: size, units: D.size, lines: lines, cs: cs, monoSize: monoSize, label: label, plate: plate, chips: chips };
     return out;
   }
 
@@ -606,25 +677,19 @@
     var T = L.text;
     if (opt.text === false || !T) return;
 
+    drawHeadline(ctx, L, k, opt.glyphs !== false);
     ctx.fillStyle = C.bg;
-    [T.plate].concat(T.chips).forEach(function (z) { roundedBox(ctx, z); ctx.fill(); });
+    T.chips.forEach(function (z) { roundedBox(ctx, z); ctx.fill(); });
     if (opt.glyphs === false) return;
 
-    var M = measurer(ctx), ls = HEAD_LS * T.size, fN = font('normal', T.size, SERIF), fI = font('italic', T.size, SERIF);
-    ctx.fillStyle = C.head;
-    ctx.textBaseline = 'alphabetic';
-    ctx.textAlign = 'left';
-    T.lines.forEach(function (ln) {
-      drawSpaced(ctx, M, ln.t, ln.x, ln.y, fN, ls);
-      drawSpaced(ctx, M, ln.e, ln.x + ln.wr, ln.y, fI, ls);
-    });
+    var M = measurer(ctx);
 
-    // Chip content, centred in its (possibly grown) chip.
+    // Chip content at its corner position (tx, ty: left edge and middle),
+    // whatever size the chip behind it grew to.
     var fMono = font('normal', T.monoSize, MONO), fb = M.box(fMono), cs = T.cs;
     ctx.fillStyle = C.chip;
     T.chips.forEach(function (c) {
-      var mx = (c.x0 + c.x1) / 2, my = (c.y0 + c.y1) / 2, x = mx - c.w / 2;
-      var y = my - 14 * cs + (28 * cs - (fb.ascent + fb.descent)) / 2 + fb.ascent;
+      var x = c.tx, my = c.ty, y = my - 14 * cs + (28 * cs - (fb.ascent + fb.descent)) / 2 + fb.ascent;
       if (c.kind === 'label') {
         ctx.fillRect(x, my - cs, 28 * cs, 2 * cs);
         drawSpaced(ctx, M, T.label, x + 42 * cs, y, fMono, 0.12 * T.monoSize);
@@ -656,6 +721,39 @@
      and the 2x PNG is exactly the frame twice as tall. The tile is opaque
      (ground plus mark) and a few pixels bigger than the mark, never enough
      to reach a neighbour. */
+  /* The headline's plate and words, drawn the same way as a mark: on their
+     own canvas in its own coordinates, then copied in at a whole device
+     pixel, so at the same height they come out identical in any frame. */
+  var plateTile = null;
+  function drawHeadline(ctx, L, k, glyphs) {
+    var T = L.text, P = T.plate, C = L.colours;
+    var ox = Math.floor(P.x0 * k) - 2, oy = Math.floor(P.y0 * k) - 2;
+    var w = Math.ceil(P.x1 * k) - ox + 2, h = Math.ceil(P.y1 * k) - oy + 2, dx = ox / k, dy = oy / k;
+    if (!plateTile) plateTile = ctx.canvas.ownerDocument.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    var t = plateTile;
+    t.canvas.width = w;
+    t.canvas.height = h;
+    t.setTransform(k, 0, 0, k, 0, 0);
+    t.fillStyle = C.bg;
+    roundedBox(t, { x0: P.x0 - dx, x1: P.x1 - dx, y0: P.y0 - dy, y1: P.y1 - dy, r: P.r });
+    t.fill();
+    if (glyphs) {
+      var M = measurer(t), ls = HEAD_LS * T.size, fN = font('normal', T.size, SERIF), fI = font('italic', T.size, SERIF);
+      t.fillStyle = C.head;
+      t.textBaseline = 'alphabetic';
+      t.textAlign = 'left';
+      T.lines.forEach(function (ln) {
+        drawSpaced(t, M, ln.t, ln.x - dx, ln.y - dy, fN, ls);
+        drawSpaced(t, M, ln.e, ln.x - dx + ln.wr, ln.y - dy, fI, ls);
+      });
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(t.canvas, ox, oy);
+    ctx.restore();
+    t.canvas.width = 0;
+  }
   var tile = null;
   function drawMarks(ctx, L, k) {
     var A = L.art, C = L.colours, R = A.r * k, size = Math.ceil(2 * R) + 4;
@@ -680,7 +778,7 @@
   function drawSpaced(ctx, M, t, x, y, f, ls) {
     var cs = chars(t);
     for (var i = 0; i < cs.length; i++) {
-      var gx = x + glyphX(M, cs, i, f, ls);
+      var gx = x + q64(glyphX(M, cs, i, f, ls));
       ctx.font = f;
       ctx.fillText(cs[i], gx, y);
     }
@@ -700,21 +798,37 @@
     ctx.closePath();
   }
 
-  // The font strings the page must have loaded before the first draw.
-  function fontFaces(inp) {
-    var head = headlineWords(inp.headline), text = head.words.join(' ') + head.stop;
-    return [
-      { font: font('normal', 100, SERIF), text: text },
-      { font: font('italic', 100, SERIF), text: text },
-      { font: font('normal', 24, MONO), text: String(inp.label || '').toUpperCase() + 'mooch.agency…' }
-    ];
+  /* ── Fonts ─────────────────────────────────────────────────────────────
+     The banner's faces are self-hosted (fonts/, SIL Open Font License 1.1,
+     the same unmodified files mooch-cards renders the share cards with)
+     under their own family names, so a PNG never changes because Google
+     updated its copy, and the page's own UI fonts never mix with them. */
+  var FONT_FILES = [
+    { family: 'Unblocked Serif', style: 'normal', url: '/fonts/InstrumentSerif-Regular.ttf' },
+    { family: 'Unblocked Serif', style: 'italic', url: '/fonts/InstrumentSerif-Italic.ttf' },
+    { family: 'Unblocked Mono', style: 'normal', url: '/fonts/IBMPlexMono-Regular.ttf' }
+  ];
+  var fontsLoading = null;
+  // Registers the faces once and resolves when all three are ready (or
+  // rejects if they cannot load, and the next call tries again).
+  function loadFonts(doc) {
+    if (!fontsLoading) {
+      fontsLoading = Promise.all(FONT_FILES.map(function (f) {
+        var face = new doc.defaultView.FontFace(f.family, 'url(' + f.url + ')', { style: f.style, weight: '400', display: 'block' });
+        doc.fonts.add(face);
+        return face.load();
+      })).catch(function (e) { fontsLoading = null; throw e; });
+    }
+    return fontsLoading;
   }
+  // The faces a banner needs, as document.fonts.check() strings.
+  var FACES = [font('normal', 100, SERIF), font('italic', 100, SERIF), font('normal', 24, MONO)];
 
   var api = {
     PRESETS: PRESETS, GROUNDS: GROUNDS, GROUND_KEYS: GROUND_KEYS, MIN_SIDE: MIN_SIDE, MAX_SIDE: MAX_SIDE,
-    HEAD_MAX: HEAD_MAX, HEAD_FLOOR: HEAD_FLOOR,
+    HEAD_MAX: HEAD_MAX, HEAD_FLOOR: HEAD_FLOOR, HEAD_MIN: HEAD_MIN, REF_ASPECT: REF_ASPECT,
     seedOf: seedOf, lettersOf: lettersOf, headlineWords: headlineWords, art: art, layout: layout,
-    draw: draw, measurer: measurer, colours: colours, contrast: contrast, fontFaces: fontFaces,
+    draw: draw, measurer: measurer, colours: colours, contrast: contrast, loadFonts: loadFonts, FACES: FACES,
     // For the tests: the plate geometry's building blocks.
     cutMarks: cutMarks, clearOf: clearOf, fold: fold
   };
