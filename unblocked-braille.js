@@ -326,7 +326,9 @@
       words = words.slice(0, MAX_WORDS);
       words[MAX_WORDS - 1] = words[MAX_WORDS - 1].replace(/[,;:.]+$/, '') + '…';
     }
-    var stop = /[\p{L}\p{N}]$/u.test(words[words.length - 1]) ? '.' : '';
+    // Chinese and Japanese close on their own full stop, not a Latin one.
+    var end = words[words.length - 1];
+    var stop = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]$/u.test(end) ? '。' : /[\p{L}\p{N}]$/u.test(end) ? '.' : '';
     return { words: words, stop: stop };
   }
 
@@ -515,14 +517,24 @@
     var fN = font('normal', 100, SERIF), fI = font('italic', 100, SERIF), fb = M.box(fN), cap = M.capHeight(fN, 100);
     var cols = R.marks.filter(function (m) { return Math.abs(m.y - R.cy) < 1e-9 && Math.abs(m.x - R.cx) <= refW / 2; })
       .map(function (m) { return Math.abs(m.x - R.cx); });
-    // most: how far the plate may reach. inkMax: how wide the words may be
-    // (half, with the plate's least padding). With a dot column inside the
-    // frame they are the same limit. A custom frame narrower than one cell
-    // has no column to keep, so there the words fit the frame and the plate
-    // may run past its edges.
-    var col = cols.length ? Math.max.apply(null, cols) - R.r - AIR : null;
-    var most = { hw: col === null ? Infinity : col, hh: TRACK_GAP - DOT_PITCH - DOT_R - AIR };
-    var inkMax = col === null ? refW / 2 : col;
+    // Limits, each { most, inkMax }: most is how far the plate may reach
+    // (half-width, half-height), inkMax how wide the words may be (half,
+    // with the plate's least padding).
+    //   keepColumn: the plate stops short of the outermost dot column of the
+    //     middle track that sits inside the frame, and off the outer tracks.
+    //     This is the rule on the 4:5 reference, so on every preset.
+    //   fitWidth: for a custom frame narrower than 4:5, where keeping a
+    //     column would squeeze the words into the innermost gutter (a 9:16
+    //     story gave "Decide slow" 50px). The words fit the frame's width;
+    //     the plate, still whole cells, may cover the middle row and run
+    //     past the frame's edges, and stays off the outer tracks.
+    //   fitTall: the same, and the plate may cover the outer tracks too,
+    //     only if the words cannot otherwise reach the floor.
+    var col = cols.length ? Math.max.apply(null, cols) - R.r - AIR : null, HH = TRACK_GAP - DOT_PITCH - DOT_R - AIR;
+    var keepColumn = col === null ? null : { most: { hw: col, hh: HH }, inkMax: col };
+    var fitWidth = { most: { hw: Infinity, hh: HH }, inkMax: refW / 2 };
+    var fitTall = { most: { hw: Infinity, hh: Infinity }, inkMax: refW / 2 };
+    var most, inkMax;
     var cells = cellBoxes(R, R.cx, R.cy);
     function box(p) { return { x0: R.cx - p.hw, x1: R.cx + p.hw, y0: R.cy - p.hh, y1: R.cy + p.hh, r: 0 }; }
 
@@ -566,25 +578,40 @@
         return null;
       }
       function ceiling(sh) { return Math.min(HEAD_MAX, inkMax / (sh.half / 100 + PAD_X_MIN), most.hh / (sh.halfH / 100 + PAD_Y_MIN)); }
-      var shapes = [], n, r, pick = null;
+      var shapes = [], n, r;
       for (n = 1; n <= HEAD_LINES_MAX; n++) shapes[n] = shape(n);
       // At the floor or above: fewest lines first, never a weak break.
       for (n = 1; n <= HEAD_LINES; n++) {
         if (shapes[n] && !shapes[n].weak && (r = largest(shapes[n], ceiling(shapes[n]), HEAD_FLOOR))) return r;
       }
-      // Below it: the biggest size, from breaks that are not weak if any fit.
-      [false, true].forEach(function (weak) {
-        if (pick) return;
+      // Below it: the biggest size. A weak break wins only if it is at least
+      // a quarter bigger than the best break that is not weak (in a very
+      // narrow frame "Café / déjà vu." beats one line at half the size).
+      var best = [null, null];
+      [false, true].forEach(function (weak, w) {
         for (n = 1; n <= HEAD_LINES_MAX; n++) {
           var sh = shapes[n];
           if (!sh || sh.weak !== weak) continue;
           // Weak breaks were not tried above the floor, so they may go up to the top size.
-          if ((r = largest(sh, Math.min(ceiling(sh), weak ? HEAD_MAX : HEAD_FLOOR - 0.5), lowest)) && (!pick || r.size > pick.size)) pick = r;
+          if ((r = largest(sh, Math.min(ceiling(sh), weak ? HEAD_MAX : HEAD_FLOOR - 0.5), lowest)) && (!best[w] || r.size > best[w].size)) best[w] = r;
         }
       });
-      return pick;
+      return best[1] && (!best[0] || best[1].size >= 1.25 * best[0].size) ? best[1] : best[0];
     }
-    var d = attempt(false, HEAD_MIN) || attempt(true, HEAD_MIN) || attempt(true, 0.5);
+    function solve(lim) {
+      if (!lim) return null;
+      most = lim.most;
+      inkMax = lim.inkMax;
+      return attempt(false, HEAD_MIN) || attempt(true, HEAD_MIN) || attempt(true, 0.5);
+    }
+    // The first set of limits that reaches the floor wins; failing that,
+    // whichever gives the biggest words. Presets only ever use keepColumn.
+    var tries = refW < UNIT_H * REF_ASPECT - 1e-9 ? [keepColumn, fitWidth, fitTall] : [keepColumn || fitWidth], d = null;
+    for (var t = 0; t < tries.length; t++) {
+      var got = solve(tries[t]);
+      if (got && (!d || got.size > d.size)) d = got;
+      if (d && d.size >= HEAD_FLOOR) break;
+    }
     if (!d) {
       // A custom frame so narrow that no plate can snap inside it: one line
       // at HEAD_MIN on a plate grown out to the next gaps, wherever they are.
@@ -800,24 +827,29 @@
 
   /* ── Fonts ─────────────────────────────────────────────────────────────
      The banner's faces are self-hosted (fonts/, SIL Open Font License 1.1,
-     the same unmodified files mooch-cards renders the share cards with)
-     under their own family names, so a PNG never changes because Google
-     updated its copy, and the page's own UI fonts never mix with them. */
+     licences alongside) under their own family names, so a PNG never
+     changes because Google updated its copy, and the page's own UI fonts
+     never mix with them. Instrument Serif is WOFF2, converted losslessly
+     from the TTFs mooch-cards vendors. IBM Plex Mono is IBM's TTF as
+     published: its licence reserves the name "Plex", so we do not re-encode
+     it ourselves. vercel.json serves fonts/ with a one-year immutable
+     cache, so to change a font, give the file a new name. */
   var FONT_FILES = [
-    { family: 'Unblocked Serif', style: 'normal', url: '/fonts/InstrumentSerif-Regular.ttf' },
-    { family: 'Unblocked Serif', style: 'italic', url: '/fonts/InstrumentSerif-Italic.ttf' },
+    { family: 'Unblocked Serif', style: 'normal', url: '/fonts/InstrumentSerif-Regular.woff2' },
+    { family: 'Unblocked Serif', style: 'italic', url: '/fonts/InstrumentSerif-Italic.woff2' },
     { family: 'Unblocked Mono', style: 'normal', url: '/fonts/IBMPlexMono-Regular.ttf' }
   ];
   var fontsLoading = null;
-  // Registers the faces once and resolves when all three are ready (or
-  // rejects if they cannot load, and the next call tries again).
+  // Registers the three faces once and resolves when they are ready. If
+  // they cannot load (offline) the failure is kept, so a redraw neither
+  // waits again nor adds more faces; a page reload tries afresh.
   function loadFonts(doc) {
     if (!fontsLoading) {
       fontsLoading = Promise.all(FONT_FILES.map(function (f) {
         var face = new doc.defaultView.FontFace(f.family, 'url(' + f.url + ')', { style: f.style, weight: '400', display: 'block' });
         doc.fonts.add(face);
         return face.load();
-      })).catch(function (e) { fontsLoading = null; throw e; });
+      }));
     }
     return fontsLoading;
   }

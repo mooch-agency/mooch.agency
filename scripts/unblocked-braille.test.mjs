@@ -160,6 +160,27 @@ test('type: shrink to the floor before wrapping, balanced, no weak first line', 
   assert.ok(!/^\S{1,4} ?$/.test(ai[0]), `weak first line: ${ai.join(' / ')}`);
 });
 
+test('narrow custom frames fit the words to the frame instead of squeezing them into a gutter', () => {
+  // A 9:16 story used to give "Decide slow" 50px: keeping a dot column
+  // visible forced the plate into the innermost gutter.
+  for (const [W, H] of [[1080, 1920], [1080, 1500], [900, 1600]]) {
+    const L = lay('Decide slow', W, H), T = L.text, refW = W * 540 / H;
+    const lineU = Array.from('Decide slow.').length * 0.5 * 100; // the fake measurer: 0.5em a character
+    // The words span at least 70% of what the frame's width allows for this line.
+    assert.ok(T.units >= 0.7 * Math.min(B.HEAD_MAX, refW / (lineU / 100) / (1 + 2 * 0.3 / (lineU / 100))), `${W}x${H}: ${T.units}u`);
+    assert.equal(B.cutMarks(T.plate, L.art).length, 0);
+    assert.equal(splitCells(L, T.plate), 0, `${W}x${H}: plate splits a cell`);
+  }
+  // Presets still keep their column: these rules never touch a 4:5 or wider frame.
+  assert.equal(lay('Decide slow', 1080, 1350).text.units, lay('Decide slow', 1920, 1080).text.units);
+});
+
+test('Chinese and Japanese headlines close on their own full stop', () => {
+  const w = B.headlineWords('日本語のテキスト');
+  assert.equal(w.stop, '。');
+  assert.equal(B.headlineWords('Decide slow').stop, '.');
+});
+
 test('a long single word shrinks before it is cut', () => {
   const word = 'Supercalifragilisticexpialidocious';
   const T = lay(word, 1920, 1080).text;

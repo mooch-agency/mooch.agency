@@ -351,7 +351,7 @@ jobs:
             # The step runs under bash -e, so without the fallback that
             # failure would fail the job instead of running the tests.
             files=$(git diff --name-only "origin/$BASE_REF"...HEAD -- \
-              index.html say-less.html paulgraham.html creditcards.html axbeat.html unblocked.html 'prompts/*.html' \
+              index.html say-less.html paulgraham.html creditcards.html axbeat.html unblocked.html 'prompts/*.html' fonts \
               ':(glob)*.js' ':(glob)*.css' api scripts/api-replies.mjs \
               e2e playwright.config.mjs package.json pnpm-lock.yaml .github/workflows/ci.yml) \
               || { echo "git diff against origin/$BASE_REF failed; running"; files="(unknown)"; }
