@@ -158,15 +158,16 @@
   /* --ar is the banner's own width over height (set by the script from
      the chosen size; Bars is always 16:9). The canvas keeps that shape and
      never grows taller than --art-max-h, centred in the column. */
-  /* Phones: the banner and its headline stay pinned at the top of the
-     scrolling column, so every control change is visible as you make it. */
-  .stage {
-    --ar: 16 / 9;
+  .stage { --ar: 16 / 9; --art-max-h: 100vh; padding: 12px var(--gutter) 0; }
+  /* Braille on phones and tablets: the banner and its headline stay pinned
+     at the top of the scrolling column, so every control change is visible
+     as you make it. Bars keeps its original, unpinned layout. */
+  .app[data-style="v2"] .stage {
     --art-max-h: 34dvh;
     position: sticky;
     top: 0;
     z-index: 2;
-    padding: 12px var(--gutter) 4px;
+    padding-bottom: 4px;
     background: var(--paper);
     box-shadow: 0 1px 0 var(--hairline);
   }
@@ -419,7 +420,7 @@
      way Reset sits beside Clusters. The label spans the row. */
   .field.field-switch { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label trail"; row-gap: 0; }
   .field-switch > .label { cursor: pointer; }
-  .switch { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; cursor: pointer; }
+  .switch { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
   .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
   .track {
     position: relative;
@@ -446,10 +447,11 @@
   .switch input:checked + .track::after { transform: translateX(16px); }
   .switch input:focus-visible + .track { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-  /* Touch: 44px targets, and 16px text in fields so iOS never zooms. */
-  @media (pointer: coarse) {
-    .seg { height: 44px; }
-    .seg-grid { height: auto; grid-auto-rows: 44px; }
+  /* Phones and tablets: 44px targets on the Braille controls (Bars keeps
+     its own sizes), and 16px text in fields so iOS never zooms. */
+  @media (max-width: 899px) {
+    .seg-style { height: 50px; } /* 44px options inside the 3px inset */
+    .seg-grid { grid-auto-rows: 44px; }
     .swatch { width: 44px; height: 44px; }
     .swatches { margin-inline: -10px; }
     .num input, .tag { height: 44px; font-size: 16px; }
@@ -529,15 +531,18 @@
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
   .actions .pill { flex: 1 1 auto; }
   .actions .ghost { flex: none; }
-  /* What the download makes, and in Braille the 1x or 2x choice beside it. */
+  /* What the download makes, and in Braille the 1x or 2x choice beside it,
+     before the buttons so it is read (and tabbed to) first. Bars shows its
+     spec line where it always has: under the buttons, and not on phones. */
   .spec-row { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+  .app[data-style="v1"] .spec-row { order: 1; display: none; min-height: 0; }
   .res { display: inline-flex; margin-inline-end: -10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; }
   .res label { position: relative; display: grid; place-items: center; min-width: 40px; height: 32px; color: var(--muted-small); cursor: pointer; }
   .res input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
   .res input:checked + span { color: var(--black); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
   .res input:disabled, .res input:disabled + span { opacity: 0.4; cursor: not-allowed; }
   .res label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 4px; }
-  @media (pointer: coarse) { .res label { height: 44px; min-width: 44px; } }
+  @media (max-width: 899px) { .res label { height: 44px; min-width: 44px; } }
   .spec {
     font-family: var(--mono);
     font-size: 11px;
@@ -579,6 +584,7 @@
     .controls { grid-area: controls; }
     .actions { grid-area: actions; align-self: start; margin-top: 2px; flex-direction: column; align-items: stretch; }
     .actions .pill, .actions .ghost { flex: none; }
+    .app[data-style="v1"] .spec-row { display: block; text-align: center; }
     .foot { grid-area: foot; margin-top: 28px; }
   }
 
@@ -636,10 +642,9 @@
       min-height: 0;
       padding: var(--top-pad) var(--stage-pad) var(--stage-pad);
       border-right: 1px solid var(--hairline);
-      position: static;
-      box-shadow: none;
       --art-max-h: calc(100cqh - var(--seed-block));
     }
+    .app[data-style] .stage { position: static; padding-bottom: var(--stage-pad); box-shadow: none; --art-max-h: calc(100cqh - var(--seed-block)); }
     .stage-inner { width: min(100cqw, max(calc(var(--art-max-h) * var(--ar)), var(--seed-min-w)), 1320px); }
     .step { height: 40px; }
 
@@ -655,6 +660,12 @@
     .seg-grid { height: auto; grid-auto-rows: 40px; }
     .range { height: 28px; }
     .actions { margin-top: clamp(20px, 4vh, 36px); }
+    .app[data-style="v1"] .spec-row { display: block; }
+    /* Braille has two more rows than Bars: a tighter rhythm keeps the
+       actions and the footer on a 900px tall screen. */
+    .app[data-style="v2"] .controls { gap: clamp(14px, 2vh, 18px); }
+    .app[data-style="v2"] .actions { margin-top: clamp(14px, 2.4vh, 22px); }
+    .app[data-style="v2"] .switch { min-height: 40px; }
     .foot { margin-top: auto; padding-top: 20px; }
   }
 
@@ -676,7 +687,7 @@
   <div id="algorithm">Algorithm 2</div>
 </header>
 
-<main class="app">
+<main class="app" id="app" data-style="v2">
 
   <section class="intro" aria-labelledby="title">
     <p class="eyebrow reveal d1">Plaything</p>
@@ -749,7 +760,7 @@
         </div>
         <div class="field">
           <label class="label" for="tag">Label</label>
-          <span class="tag-wrap ctl"><input class="tag" type="text" id="tag" maxlength="17" value="Essay" placeholder="None" autocomplete="off" spellcheck="false"></span>
+          <span class="tag-wrap ctl"><input class="tag" type="text" id="tag" maxlength="40" value="Essay" placeholder="None" autocomplete="off" spellcheck="false"></span>
         </div>
         <div class="field field-switch">
           <label class="label" for="words" id="words-label">Show the words</label>
@@ -785,8 +796,6 @@
     </div>
 
     <div class="actions">
-      <button type="button" class="pill" id="download">Download PNG</button>
-      <button type="button" class="ghost" id="copy">Copy link</button>
       <div class="spec-row">
         <p class="spec" id="spec">1920 &times; 1080 PNG</p>
         <div class="res" id="res" role="radiogroup" aria-label="PNG size">
@@ -794,6 +803,8 @@
           <label><input type="radio" name="res" value="2"><span>2&times;</span><span class="visually-hidden" id="res2-note">, double the pixels</span></label>
         </div>
       </div>
+      <button type="button" class="pill" id="download">Download PNG</button>
+      <button type="button" class="ghost" id="copy">Copy link</button>
     </div>
 
     <div class="foot">
@@ -1017,7 +1028,7 @@
     var s = {
       style: 'v2', text: V2.text, n: DEFAULTS.n,
       clusters: DEFAULTS.clusters, scale: DEFAULTS.scale, darkness: DEFAULTS.darkness,
-      label: V2.label, size: V2.size, w: 1920, h: 1080, ground: V2.ground, words: V2.words, res: 1
+      label: V2.label, size: V2.size, w: 1920, h: 1080, ground: V2.ground, words: V2.words, res: 1, wantRes: 1
     };
     try {
       var q = new URLSearchParams(location.search);
@@ -1032,8 +1043,9 @@
       if (isFinite(sc)) s.scale = snap(sc, 0.6, 4, 10);
       var dk = parseFloat(q.get('darkness'));
       if (isFinite(dk)) s.darkness = snap(dk, 0.5, 1, 20);
-      // Seventeen characters, counted as characters: an emoji is never cut in half.
-      if (q.has('label')) s.label = Array.from(q.get('label')).slice(0, 17).join('');
+      // Counted as characters, so an emoji is never cut in half. The banner
+      // shows 17 and ends a longer label with an ellipsis.
+      if (q.has('label')) s.label = Array.from(q.get('label')).slice(0, 40).join('');
       // size: a preset key, or WxH (clamped; a WxH that is a preset is that preset).
       var z = q.get('size') || '', m = /^(\d{1,5})x(\d{1,5})$/.exec(z);
       if (presetOf(z)) s.size = z;
@@ -1190,9 +1202,11 @@
   // spec line and the 2x button say what you will get.
   // What the download will be: the pixel size, 1x or 2x, and whether 2x is
   // possible at this size (see CANVAS_CAP).
+  // res is what the download will be; wantRes is what you chose, kept so a
+  // size that switched 2x off gives it back when you return to a smaller one.
   function syncFrame() {
     var f = frame(), canDouble = 4 * f.w * f.h <= CANVAS_CAP;
-    if (!canDouble) state.res = 1;
+    state.res = canDouble ? state.wantRes : 1;
     var k = state.style === 'v2' ? state.res : 1;
     $('spec').textContent = k * f.w + ' × ' + k * f.h + ' PNG';
     $('size-out').textContent = f.w + ' × ' + f.h;
@@ -1219,6 +1233,7 @@
   function syncStyle() {
     var v1 = state.style === 'v1';
     styleRadios.forEach(function (r) { r.checked = r.value === state.style; });
+    $('app').setAttribute('data-style', state.style);
     $('v1-controls').hidden = !v1;
     $('v2-controls').hidden = v1;
     $('stepper').hidden = !v1;
@@ -1370,7 +1385,7 @@
   resRadios.forEach(function (r) {
     r.addEventListener('change', function () {
       if (!r.checked) return;
-      state.res = Number(r.value);
+      state.wantRes = Number(r.value);
       syncFrame();
       play('resolution');
     });

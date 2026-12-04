@@ -49,7 +49,11 @@ const HEADLINES = [
   '<script>alert(1)</script>', '   leading and trailing   ', 'multiple    spaces    inside', 'pasted\nnewline',
   'Ends on a stop.', 'Is this a question?', 'Say it loud!', 'ALL CAPS HEADLINE', "Don't stop", 'Don’t stop', '"Quoted" words',
 ];
-const MATRIX_HEADLINES = FULL ? HEADLINES : ['Decide slow.', 'Last week in AI #020', FOURTEEN, 'Café déjà vu', 'a', '🎉🚀✨'];
+// CI's subset leaves out the emoji headline: colour emoji come from the
+// system's emoji font, which differs between OSes.
+const MATRIX_HEADLINES = FULL ? HEADLINES : ['Decide slow.', 'Last week in AI #020', FOURTEEN, 'Café déjà vu', 'a', 'mooch'];
+// Custom frames narrower than the 4:5 reference, where the headline is fitted to the frame itself.
+const NARROW = [[1080, 1920], [1080, 1500], [1080, 1440], [900, 1600], [1201, 2000], [600, 1000], [320, 2600], [320, 4000]];
 const LABELS = ['', 'Essay', 'A label far longer than seventeen characters', '🎉 Launch'];
 const GROUNDS = ['seed', 'purple', 'beige', 'teal', 'blue', 'white', 'black'];
 
@@ -208,12 +212,20 @@ function kit() {
       for (let x = ix0 - 1; x >= 0; x--) if (mc(x, y) > 0.02) { left = Math.max(left, x + mc(x, y)); break; }
       for (let x = ix1 + 1; x < W; x++) if (mc(x, y) > 0.02) { right = Math.min(right, x + 1 - mc(x, y)); break; }
     }
-    // Above and below: the nearest visible row anywhere across the frame.
-    // The rows mirror about the centre, and a corner chip can hide the dots
-    // straight above the words, so the whole width is searched.
+    // Above and below: the nearest visible row beyond the plate's top and
+    // bottom edges. The plate always covers the middle track's rows, so the
+    // dots beside the words never count; what is measured is the top
+    // track's lowest row against the bottom track's highest. Each side
+    // searches every column across the frame that its own corner chip does
+    // not cover, so both sides reach the full depth of the dots they find
+    // (a narrow slice would read a dot's edge short) and a chip only ever
+    // removes columns, never the check.
+    const sideChips = (side) => T.chips.filter((c) => (side < 0 ? c.y1 < L.art.cy : c.y0 > L.art.cy));
+    const free = (x, side) => !sideChips(side).some((c) => x >= Math.floor(c.x0) - 1 && x <= Math.ceil(c.x1) + 1);
+    const pTop = Math.floor(T.plate.y0), pBot = Math.ceil(T.plate.y1);
     for (let x = 0; x < W; x++) {
-      for (let y = capRow - 1; y >= 0; y--) if (mc(x, y) > 0.02) { top = Math.max(top, y + mc(x, y)); break; }
-      for (let y = baseRow + 1; y < H; y++) if (mc(x, y) > 0.02) { bottom = Math.min(bottom, y + 1 - mc(x, y)); break; }
+      if (free(x, -1)) for (let y = pTop - 1; y >= 0; y--) if (mc(x, y) > 0.02) { top = Math.max(top, y + mc(x, y)); break; }
+      if (free(x, 1)) for (let y = pBot; y < H; y++) if (mc(x, y) > 0.02) { bottom = Math.min(bottom, y + 1 - mc(x, y)); break; }
     }
     const r2 = (v) => Math.round(v * 100) / 100;
     out.gapX = isFinite(left) && isFinite(right) ? { left: r2(x0 - left), right: r2(right - x1) } : null;
@@ -266,6 +278,36 @@ function kit() {
     }
     return { pixels: n, max, ref: Wr };
   }
+  // Narrow frames: the headline's size against what the frame allows.
+  // zFit is the biggest size at which the headline, in its best
+  // arrangement under the line rules (1 to 5 lines, never one word alone
+  // on the last), spans the frame's width and its lines fit the frame's
+  // height. The headline must be at least half of zFit (capped at the top
+  // size), and at least the 76u floor whenever that half reaches it.
+  async function fairSize(inp) {
+    await fonts();
+    const T = B.layout(inp, M).text, hw = B.headlineWords(inp.headline, false), ws = hw.words, N = ws.length;
+    const lineW = (a, b) => M.width(ws.slice(a, b === N ? N - 1 : b).join(' ') + (b === N && b - 1 > a ? ' ' : ''), B.FACES[0]) +
+      (b === N ? M.width(ws[N - 1] + hw.stop, B.FACES[1]) : 0);
+    const refW = Math.min(540 * B.REF_ASPECT, inp.W * 540 / inp.H);
+    let zFit = 0;
+    for (let n = 1; n <= Math.min(5, N); n++) {
+      let best = Infinity;
+      (function walk(cuts, from, left) {
+        if (left === 1) {
+          if (n > 1 && N - from < 2) return;
+          const c = cuts.concat([from, N]);
+          let m = 0;
+          for (let i = 0; i < c.length - 1; i++) m = Math.max(m, lineW(c[i], c[i + 1]));
+          best = Math.min(best, m);
+          return;
+        }
+        for (let j = from + 1; j <= N - left + 1; j++) walk(cuts.concat([from]), j, left - 1);
+      })([], 0, n);
+      if (isFinite(best)) zFit = Math.max(zFit, Math.min(refW / (best / 100), 530 / (n * 1.02)));
+    }
+    return { units: T.units, need: Math.min(B.HEAD_FLOOR, 0.5 * Math.min(B.HEAD_MAX, zFit)), zFit, lines: T.lines.map((l) => l.t + l.e) };
+  }
   async function pngHash(inp, scale) {
     await fonts();
     const r = render(B.layout(inp, M), { scale });
@@ -273,7 +315,7 @@ function kit() {
     const h = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
     return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
-  window.__ub = { analyse, crop, cropText, doubled, pngHash };
+  window.__ub = { analyse, crop, cropText, doubled, fairSize, pngHash };
 }
 
 const report = [];
@@ -327,6 +369,18 @@ test.describe('unblocked v2 matrix', () => {
         `lowest contrast ${Math.min(...rows.map((r) => r.contrast)).toFixed(2)}, gap n/a ${rows.filter((r) => !r.gapX).length} across / ${rows.filter((r) => !r.gapY).length} down`);
     });
   }
+
+  test('narrow frames: the headline never collapses below a fair share of the frame', async ({ page }) => {
+    test.setTimeout(120_000);
+    await open(page);
+    await page.evaluate(kit);
+    for (const [W, H] of NARROW) {
+      for (const h of MATRIX_HEADLINES.concat(['Decide slow', 'mooch'])) {
+        const r = await page.evaluate((x) => window.__ub.fairSize(x), { headline: h, label: 'Essay', W, H, ground: 'seed', text: true });
+        expect.soft(r.units, `${W}x${H} "${h}" is ${r.units}u, needs ${r.need.toFixed(1)}u (${r.lines.join(' / ')})`).toBeGreaterThanOrEqual(r.need - 0.5);
+      }
+    }
+  });
 
   test('every ground, text on and off, every label', async ({ page }) => {
     test.setTimeout(120_000);
@@ -455,9 +509,9 @@ test.describe('unblocked page', () => {
     // A preset named in the link, and WxH that matches one, select it.
     await open(page, '?style=v2&size=1080x1350');
     expect(await page.locator('input[name="size"]:checked').getAttribute('value')).toBe('instagram');
-    // A label is cut at 17 characters, never through the middle of an emoji.
-    await open(page, '?style=v2&label=' + encodeURIComponent('🎉'.repeat(20)));
-    expect(await page.locator('#tag').inputValue()).toBe('🎉'.repeat(17));
+    // A label in a link is kept to 40 characters, never cut through an emoji.
+    await open(page, '?style=v2&label=' + encodeURIComponent('🎉'.repeat(50)));
+    expect(await page.locator('#tag').inputValue()).toBe('🎉'.repeat(40));
   });
 
   test('custom size: typing waits for a pause, 2x is off when too big for a phone', async ({ page }) => {
@@ -488,6 +542,34 @@ test.describe('unblocked page', () => {
     await page.locator('#h').fill('1080');
     await page.locator('#h').press('Tab');
     await expect(page.locator('input[name="res"][value="2"]')).toBeEnabled();
+    // A 2x choice that a big size switched off comes back with a smaller one.
+    await page.locator('input[name="res"][value="2"]').check({ force: true });
+    await page.locator('#w').fill('4000');
+    await page.locator('#w').press('Tab');
+    await page.locator('#h').fill('4000');
+    await page.locator('#h').press('Tab');
+    await expect(page.locator('input[name="res"][value="1"]')).toBeChecked();
+    await page.locator('#h').fill('1000');
+    await page.locator('#h').press('Tab');
+    await expect(page.locator('input[name="res"][value="2"]')).toBeChecked();
+    await expect(page.locator('#spec')).toHaveText('8000 × 2000 PNG');
+  });
+
+  test('phones: Braille controls are 44px touch targets and nothing scrolls sideways', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+    await ctx.route((url) => url.hostname !== 'localhost', (route) => route.abort());
+    const page = await ctx.newPage();
+    await page.goto('/unblocked');
+    await page.waitForFunction(() => document.getElementById('art').getAttribute('aria-busy') === 'false');
+    const small = await page.evaluate(() => [...document.querySelectorAll(
+      '#v2-controls label, .seg-style label, .switch, .res label, #download, #copy')]
+      // Field captions (label.label) name a control; they are not targets themselves.
+      .filter((el) => el.offsetParent && !el.classList.contains('label'))
+      .map((el) => { const r = el.getBoundingClientRect(); return { el: el.textContent.trim().slice(0, 20) || el.className, w: r.width, h: r.height }; })
+      .filter((b) => b.h < 44 || b.w < 44));
+    expect(small).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    await ctx.close();
   });
 
   test('switching style keeps your words and swaps untouched defaults', async ({ page }) => {
@@ -560,5 +642,17 @@ test.describe('unblocked page', () => {
     }
     // Every case painted something of its own: two blank canvases would also match.
     expect(seen.size).toBe(cases.length);
+    // And Bars sits on the page as it did: same banner box at phone,
+    // tablet and desktop widths, never pinned.
+    for (const [w, h] of [[375, 812], [768, 1024], [1440, 900]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.goto('/unblocked-v1-base?seed=hello');
+      await settle();
+      const was = await page.evaluate(() => { const r = document.getElementById('art').getBoundingClientRect(); return [r.width, r.height]; });
+      await open(page, '?seed=hello');
+      const box = await page.evaluate(() => { const r = document.getElementById('art').getBoundingClientRect(); return [r.width, r.height, window.getComputedStyle(document.querySelector('.stage')).position]; });
+      expect(box.slice(0, 2), `banner box at ${w}x${h}`).toEqual(was);
+      expect(box[2]).not.toBe('sticky');
+    }
   });
 });
