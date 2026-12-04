@@ -179,7 +179,12 @@ function kit() {
     hc.width = W; hc.height = H;
     const hx = hc.getContext('2d', { willReadFrequently: true });
     hx.fillStyle = BLACKC;
-    hx.font = '400 ' + T.size + 'px "Instrument Serif", "Times New Roman", serif';
+    // The generator's own face string (B.FACES[0], resized), so the H is set
+    // in the self-hosted "Unblocked Serif" the words are drawn in. Naming
+    // "Instrument Serif" here only worked where that font is installed
+    // locally; on CI's Linux it fell back to another serif whose taller cap
+    // moved the measured cap top ~13px and failed every centre/gap down check.
+    hx.font = B.FACES[0].replace(/\b100px\b/, T.size + 'px');
     hx.fillText('H', W / 2, T.lines[0].y);
     hx.fillText('H', W / 2, T.lines[T.lines.length - 1].y);
     const hv = extent(hx.getImageData(0, 0, W, H).data, W, 0, W, 0, H, false);
