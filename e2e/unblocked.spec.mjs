@@ -11,29 +11,34 @@
 //   contrast 4.5:1 or better, sampled from the rendered glyphs and ground
 //   centre   the headline centre within 1px of the frame centre, both axes
 //   overlay  text off vs on identical outside the plates
-// then size invariance, determinism and 2x. Run it on its own with
-//   pnpm exec playwright test e2e/unblocked.spec.mjs
-// and set UNBLOCKED_REPORT=<file> to write every measurement as JSON.
+// then size invariance (art alone and with the words), determinism and 2x.
 //
-// Unlike tools.spec.mjs this lets Google Fonts through: the banner is drawn
-// in Instrument Serif and IBM Plex Mono, and a font check without the fonts
-// would be no check. Everything else off-site is still aborted.
+// pnpm smoke (and CI) runs the five presets against a handful of headlines.
+// The full matrix, 12 sizes by 25 headlines, is local only, because pixel
+// measurements this fine are worth running on one known machine rather
+// than gating every PR on another OS's font rasteriser:
+//   UNBLOCKED_MATRIX=1 pnpm exec playwright test e2e/unblocked.spec.mjs
+// Set UNBLOCKED_REPORT=<file> as well to write every measurement as JSON.
+//
+// The banner's fonts are self-hosted (fonts/), so like tools.spec.mjs this
+// aborts every request that leaves localhost.
 
 import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 
-const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
+const FULL = !!process.env.UNBLOCKED_MATRIX;
 // The commit that shipped v1 at /unblocked. Bars must still paint exactly
 // what it painted: same seeds, same pixels.
 const V1_BASE = '9d12f356eef66acbb6f43b6a7f32f4516cecbba9';
 
-const SIZES = {
+const ALL_SIZES = {
   linkedin: [1920, 1080], substack: [1456, 1048], x: [2000, 800], square: [1080, 1080], instagram: [1080, 1350],
   'tiny-square': [320, 320], 'wide-strip': [4000, 320], 'tall-strip': [320, 4000], story: [1080, 1920],
   ultrawide: [2560, 1080], odd: [1201, 631], 'three-to-one': [3000, 1000],
 };
 const PRESETS = ['linkedin', 'substack', 'x', 'square', 'instagram'];
+const SIZES = FULL ? ALL_SIZES : Object.fromEntries(PRESETS.map((k) => [k, ALL_SIZES[k]]));
 
 const FOURTEEN = 'The quiet case for deciding slowly and shipping fast when everyone else is rushing';
 const FIFTEEN = FOURTEEN.replace('and shipping', 'and then shipping'); // one over the cap: cut with an ellipsis
@@ -44,11 +49,12 @@ const HEADLINES = [
   '<script>alert(1)</script>', '   leading and trailing   ', 'multiple    spaces    inside', 'pasted\nnewline',
   'Ends on a stop.', 'Is this a question?', 'Say it loud!', 'ALL CAPS HEADLINE', "Don't stop", 'Don’t stop', '"Quoted" words',
 ];
+const MATRIX_HEADLINES = FULL ? HEADLINES : ['Decide slow.', 'Last week in AI #020', FOURTEEN, 'Café déjà vu', 'a', '🎉🚀✨'];
 const LABELS = ['', 'Essay', 'A label far longer than seventeen characters', '🎉 Launch'];
 const GROUNDS = ['seed', 'purple', 'beige', 'teal', 'blue', 'white', 'black'];
 
 test.beforeEach(async ({ context }) => {
-  await context.route((url) => url.hostname !== 'localhost' && !FONT_HOSTS.has(url.hostname), (route) => route.abort());
+  await context.route((url) => url.hostname !== 'localhost', (route) => route.abort());
   // Vercel's analytics scripts only exist on Vercel.
   await context.route('**/_vercel/**', (route) => route.abort());
 });
@@ -87,16 +93,15 @@ function kit() {
     return Array.from(x.getImageData(0, 0, 1, 1).data.slice(0, 3));
   }
   const diff = (d, i, rgb) => Math.abs(d[i] - rgb[0]) + Math.abs(d[i + 1] - rgb[1]) + Math.abs(d[i + 2] - rgb[2]);
-  async function fonts(inp) {
-    await Promise.all(B.fontFaces(inp).map((f) => document.fonts.load(f.font, f.text)));
-    return document.fonts.check('400 100px "Instrument Serif"') && document.fonts.check('italic 400 100px "Instrument Serif"') &&
-      document.fonts.check('400 24px "IBM Plex Mono"');
+  async function fonts() {
+    await B.loadFonts(document);
+    return B.FACES.every((f) => document.fonts.check(f));
   }
   function inside(x, y, z, pad) { return x >= z.x0 - pad && x < z.x1 + pad && y >= z.y0 - pad && y < z.y1 + pad; }
 
   // Every check on one case, measured on pixels.
   async function analyse(inp) {
-    const fontsOk = await fonts(inp);
+    const fontsOk = await fonts();
     const L = B.layout(inp, M), T = L.text, W = L.W, H = L.H;
     const bg = bgPixel(L.colours.bg);
     const art = render(L, { text: false }), plates = render(L, { glyphs: false }), full = render(L, {});
@@ -153,8 +158,8 @@ function kit() {
     }
     // The headline alone, inside its plate.
     const probe = render(Object.assign({}, L, { colours: { bg: CLEAR, mark: CLEAR, head: BLACKC, chip: CLEAR } }), {});
-    const P = T.plate, py0 = Math.max(0, Math.floor(P.y0)), py1 = Math.min(H, Math.ceil(P.y1));
-    const px0 = Math.max(0, Math.floor(P.x0)), px1 = Math.min(W, Math.ceil(P.x1));
+    const py0 = Math.max(0, Math.floor(T.plate.y0)), py1 = Math.min(H, Math.ceil(T.plate.y1));
+    const px0 = Math.max(0, Math.floor(T.plate.x0)), px1 = Math.min(W, Math.ceil(T.plate.x1));
     const ink = extent(probe.d, W, px0, px1, py0, py1, true);
     const x0 = ink.lo, x1 = ink.hi, ix0 = ink.lo0, ix1 = ink.hi0;
     let solid = -1;
@@ -185,6 +190,12 @@ function kit() {
       if (chipProbe.d[i + 3] === 255 && chipProbe.d[i] + chipProbe.d[i + 1] + chipProbe.d[i + 2] === 0) chipPx = Array.from(full.d.slice(i, i + 3));
     }
     out.contrast = Math.min(head ? B.contrast(head, bg) : Infinity, chipPx ? B.contrast(chipPx, bg) : Infinity);
+    // Chip words: every inked pixel at least a pixel inside the frame.
+    let chipOut = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if ((x === 0 || y === 0 || x === W - 1 || y === H - 1) && chipProbe.d[(y * W + x) * 4 + 3] > 0) chipOut++;
+    }
+    out.chipTextOut = chipOut + T.chips.filter((c) => c.tx < 0 || c.tx + c.w > W).length;
 
     // Gaps: ink edge to the outline of the nearest visible mark. The marks
     // probe draws every mark solid (a ring's outline is a dot's), then the
@@ -197,7 +208,10 @@ function kit() {
       for (let x = ix0 - 1; x >= 0; x--) if (mc(x, y) > 0.02) { left = Math.max(left, x + mc(x, y)); break; }
       for (let x = ix1 + 1; x < W; x++) if (mc(x, y) > 0.02) { right = Math.min(right, x + 1 - mc(x, y)); break; }
     }
-    for (let x = ix0; x <= ix1; x++) {
+    // Above and below: the nearest visible row anywhere across the frame.
+    // The rows mirror about the centre, and a corner chip can hide the dots
+    // straight above the words, so the whole width is searched.
+    for (let x = 0; x < W; x++) {
       for (let y = capRow - 1; y >= 0; y--) if (mc(x, y) > 0.02) { top = Math.max(top, y + mc(x, y)); break; }
       for (let y = baseRow + 1; y < H; y++) if (mc(x, y) > 0.02) { bottom = Math.min(bottom, y + 1 - mc(x, y)); break; }
     }
@@ -232,14 +246,34 @@ function kit() {
     }
     return { pixels: n, max, w: a.w, h: a.h };
   }
+  // One design everywhere, with the words on: at the same height, a preset
+  // is the centre crop of the narrowest preset shape (4:5), words, plate
+  // and all. Only the corner chips differ, since they follow the corners.
+  async function cropText(W, H, headline, label) {
+    await fonts();
+    let Wr = Math.ceil(H * B.REF_ASPECT);
+    if (Wr % 2 !== W % 2) Wr++;
+    const off = (W - Wr) / 2;
+    const La = B.layout({ headline, label, W, H, ground: 'seed', text: true }, M), Lr = B.layout({ headline, label, W: Wr, H, ground: 'seed', text: true }, M);
+    const a = render(La, {}), r = render(Lr, {});
+    const zones = Lr.text.chips.concat(La.text.chips.map((c) => ({ x0: c.x0 - off, x1: c.x1 - off, y0: c.y0, y1: c.y1 })));
+    let n = 0, max = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < Wr; x++) {
+      if (zones.some((z) => inside(x, y, z, 1))) continue;
+      const i = (y * Wr + x) * 4, j = (y * W + x + off) * 4;
+      const d = Math.max(Math.abs(r.d[i] - a.d[j]), Math.abs(r.d[i + 1] - a.d[j + 1]), Math.abs(r.d[i + 2] - a.d[j + 2]));
+      if (d) { n++; if (d > max) max = d; }
+    }
+    return { pixels: n, max, ref: Wr };
+  }
   async function pngHash(inp, scale) {
-    await fonts(inp);
+    await fonts();
     const r = render(B.layout(inp, M), { scale });
     const blob = await new Promise((res) => r.c.toBlob(res, 'image/png'));
     const h = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
     return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
-  window.__ub = { analyse, crop, doubled, pngHash };
+  window.__ub = { analyse, crop, cropText, doubled, pngHash };
 }
 
 const report = [];
@@ -254,8 +288,8 @@ test.describe('unblocked v2 matrix', () => {
       await open(page);
       await page.evaluate(kit);
       const rows = [];
-      for (let i = 0; i < HEADLINES.length; i++) {
-        const inp = { headline: HEADLINES[i], label: LABELS[i % LABELS.length], W, H, ground: GROUNDS[i % GROUNDS.length], text: true };
+      for (let i = 0; i < MATRIX_HEADLINES.length; i++) {
+        const inp = { headline: MATRIX_HEADLINES[i], label: LABELS[i % LABELS.length], W, H, ground: GROUNDS[i % GROUNDS.length], text: true };
         const r = await page.evaluate((x) => window.__ub.analyse(x), inp);
         rows.push(Object.assign({ size: name, headline: inp.headline, label: inp.label }, r));
       }
@@ -266,14 +300,26 @@ test.describe('unblocked v2 matrix', () => {
         expect.soft(r.cut, where(r) + ' cut dots').toBe(0);
         expect.soft(r.orphan, where(r) + ' orphan').toBe(false);
         expect.soft(r.contrast, where(r) + ' contrast').toBeGreaterThanOrEqual(4.5);
-        expect.soft(Math.abs(r.centre.dx), where(r) + ' centre across').toBeLessThanOrEqual(0.55);
-        expect.soft(Math.abs(r.centre.dy), where(r) + ' centre down').toBeLessThanOrEqual(0.55);
+        // Measured on this machine the centre is within 0.5px and the gaps
+        // within 0.4px across and 1px down (whole-pixel baselines). The
+        // limits leave room for another OS's antialiasing.
+        expect.soft(Math.abs(r.centre.dx), where(r) + ' centre across').toBeLessThanOrEqual(0.75);
+        expect.soft(Math.abs(r.centre.dy), where(r) + ' centre down').toBeLessThanOrEqual(0.75);
         expect.soft(r.textOutsidePlates, where(r) + ' text off vs on').toBe(0);
+        expect.soft(r.chipTextOut, where(r) + ' chip words inside the frame').toBe(0);
+        // On the presets a dot is always visible either side, above and
+        // below (the 4:5 reference guarantees it), so a gap that cannot be
+        // measured there is a failure, not a skip.
+        if (PRESETS.includes(name)) {
+          expect.soft(r.gapX, where(r) + ' no dot to measure to, across').not.toBeNull();
+          expect.soft(r.gapY, where(r) + ' no dot to measure to, down').not.toBeNull();
+        }
         if (r.gapX) expect.soft(Math.abs(r.gapX.left - r.gapX.right), where(r) + ` gap across ${JSON.stringify(r.gapX)}`).toBeLessThanOrEqual(1);
-        // Down, browsers set text on whole-pixel baselines, so the words can
-        // sit up to 0.5px off centre: up to 1px between the two gaps, plus a
-        // few hundredths of measuring noise on antialiased edges.
-        if (r.gapY) expect.soft(Math.abs(r.gapY.above - r.gapY.below), where(r) + ` gap down ${JSON.stringify(r.gapY)}`).toBeLessThanOrEqual(1.05);
+        if (r.gapY) expect.soft(Math.abs(r.gapY.above - r.gapY.below), where(r) + ` gap down ${JSON.stringify(r.gapY)}`).toBeLessThanOrEqual(1.25);
+      }
+      if (PRESETS.includes(name)) {
+        expect(rows.filter((r) => r.gapX).length, `${name}: cases measurable across`).toBe(MATRIX_HEADLINES.length);
+        expect(rows.filter((r) => r.gapY).length, `${name}: cases measurable down`).toBe(MATRIX_HEADLINES.length);
       }
       const worst = (f) => Math.max(0, ...rows.map(f).filter((v) => v != null));
       console.log(`${name}: ${rows.length} cases, worst gap across ${worst((r) => r.gapX && Math.abs(r.gapX.left - r.gapX.right))}px, ` +
@@ -305,6 +351,19 @@ test.describe('unblocked v2 matrix', () => {
       for (const extra of [200, 777]) {
         const r = await page.evaluate(([w, h, e]) => window.__ub.crop(w, h, 'Decide slow', e), [W, H, extra]);
         expect.soft(r.pixels, `${key} + ${extra}px either side`).toBe(0);
+      }
+    }
+  });
+
+  test('one design with the words on: each preset is the centre crop of the 4:5 reference', async ({ page }) => {
+    test.setTimeout(180_000);
+    await open(page);
+    await page.evaluate(kit);
+    for (const key of PRESETS) {
+      const [W, H] = SIZES[key];
+      for (const h of ['Decide slow', 'Last week in AI #020', FOURTEEN]) {
+        const r = await page.evaluate(([w, hh, t]) => window.__ub.cropText(w, hh, t, 'Essay'), [W, H, h]);
+        expect.soft(r.pixels, `${key} "${h}" vs ${r.ref} x ${H}, max ${r.max} levels`).toBe(0);
       }
     }
   });
@@ -343,12 +402,15 @@ test.describe('unblocked v2 matrix', () => {
 
 test.describe('unblocked page', () => {
   test('loads clean, fonts land before the first draw, nothing typed reaches the DOM', async ({ page }) => {
-    // Record, at every glyph drawn on a canvas, whether both faces were ready.
+    // Record, at every glyph drawn on a canvas, whether the banner's three
+    // self-hosted faces were all ready.
     await page.addInitScript(() => {
       window.__early = 0;
+      window.__glyphs = 0;
       const fill = CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText = function () {
-        if (!(document.fonts.check('400 100px "Instrument Serif"') && document.fonts.check('400 24px "IBM Plex Mono"'))) window.__early++;
+        window.__glyphs++;
+        if (!window.UnblockedBraille.FACES.every((f) => document.fonts.check(f))) window.__early++;
         return fill.apply(this, arguments);
       };
     });
@@ -360,6 +422,7 @@ test.describe('unblocked page', () => {
     await page.locator('#tag').fill('<b>x</b>');
     await page.waitForFunction(() => document.getElementById('art').getAttribute('aria-busy') === 'false');
     await page.waitForTimeout(200);
+    expect(await page.evaluate(() => window.__glyphs)).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.__early)).toBe(0);
     expect(await page.locator('script').count()).toBe(scripts);
     expect(await page.locator('img, b').count()).toBe(0);
@@ -379,7 +442,7 @@ test.describe('unblocked page', () => {
     await open(page, '?style=v2&seed=Mind%20the%20gap&label=Field%20notes&size=1201x631&ground=black&text=0');
     expect(await page.locator('#seed').inputValue()).toBe('Mind the gap');
     expect(await page.locator('#tag').inputValue()).toBe('Field notes');
-    expect(await page.locator('#size').inputValue()).toBe('custom');
+    expect(await page.locator('input[name="size"]:checked').getAttribute('value')).toBe('custom');
     expect(await page.locator('#words').isChecked()).toBe(false);
     expect(await page.evaluate(() => [document.getElementById('art').width, document.getElementById('art').height])).toEqual([1201, 631]);
     const before = await page.evaluate(() => document.getElementById('art').toDataURL());
@@ -391,7 +454,40 @@ test.describe('unblocked page', () => {
     expect(await page.evaluate(() => document.getElementById('art').toDataURL())).toBe(before);
     // A preset named in the link, and WxH that matches one, select it.
     await open(page, '?style=v2&size=1080x1350');
-    expect(await page.locator('#size').inputValue()).toBe('instagram');
+    expect(await page.locator('input[name="size"]:checked').getAttribute('value')).toBe('instagram');
+    // A label is cut at 17 characters, never through the middle of an emoji.
+    await open(page, '?style=v2&label=' + encodeURIComponent('🎉'.repeat(20)));
+    expect(await page.locator('#tag').inputValue()).toBe('🎉'.repeat(17));
+  });
+
+  test('custom size: typing waits for a pause, 2x is off when too big for a phone', async ({ page }) => {
+    await open(page);
+    await page.locator('input[name="size"][value="custom"]').check({ force: true });
+    await page.waitForFunction(() => document.getElementById('art').getAttribute('aria-busy') === 'false');
+    // Every width the canvas takes while 1500 is typed.
+    await page.evaluate(() => {
+      window.__widths = [];
+      new window.MutationObserver(() => window.__widths.push(document.getElementById('art').width))
+        .observe(document.getElementById('art'), { attributes: true, attributeFilter: ['width'] });
+    });
+    await page.locator('#w').fill('');
+    await page.locator('#w').pressSequentially('1500', { delay: 60 });
+    await page.waitForTimeout(700);
+    await page.waitForFunction(() => document.getElementById('art').getAttribute('aria-busy') === 'false');
+    expect(await page.evaluate(() => document.getElementById('art').width)).toBe(1500);
+    expect(await page.evaluate(() => window.__widths.filter((w) => w !== 1500))).toEqual([]);
+    // 4000 x 4000 at 2x is 64 million pixels, past what iOS Safari allows.
+    await page.locator('#w').fill('4000');
+    await page.locator('#w').press('Tab');
+    await page.locator('#h').fill('4000');
+    await page.locator('#h').press('Tab');
+    await expect(page.locator('input[name="res"][value="2"]')).toBeDisabled();
+    await expect(page.locator('#spec')).toHaveText('4000 × 4000 PNG');
+    await page.locator('#w').fill('1920');
+    await page.locator('#w').press('Tab');
+    await page.locator('#h').fill('1080');
+    await page.locator('#h').press('Tab');
+    await expect(page.locator('input[name="res"][value="2"]')).toBeEnabled();
   });
 
   test('switching style keeps your words and swaps untouched defaults', async ({ page }) => {
@@ -417,12 +513,15 @@ test.describe('unblocked page', () => {
     await page.locator('#tag').fill('Private label');
     const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]);
     expect(dl.suggestedFilename()).toBe('unblocked-secret-unpublished-headline-1920x1080.png');
-    const [dl2] = await Promise.all([page.waitForEvent('download'), page.locator('#download-2x').click()]);
+    await page.locator('input[name="res"][value="2"]').check({ force: true });
+    await expect(page.locator('#spec')).toHaveText('3840 × 2160 PNG');
+    const [dl2] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]);
     expect(dl2.suggestedFilename()).toBe('unblocked-secret-unpublished-headline-1920x1080@2x.png');
     const png = fs.readFileSync(await dl2.path());
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([3840, 2160]);
     await page.locator('input[name="style"][value="v1"]').check({ force: true });
-    await page.locator('#download').click();
+    await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]);
+    await page.waitForTimeout(100);
     const events = await page.evaluate(() => window.__events.filter((e) => e[0] === 'event').map((e) => e[1]));
     expect(events.map((e) => e.name)).toEqual(['unblocked_play', 'unblocked_download', 'unblocked_download', 'unblocked_style', 'unblocked_download']);
     for (const e of events) {

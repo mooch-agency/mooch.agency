@@ -10,11 +10,15 @@ Type a headline, get a banner. Same words, same banner, every time.
 
 [How we made it](https://moochagency.substack.com/p/unblockedbymooch)
 
+Up to 14 words
+
 Style
 
-Ground
+Size
 
-Text
+1920 × 1080
+
+Background
 
 1920 × 1080 PNG
 

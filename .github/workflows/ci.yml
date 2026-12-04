@@ -307,9 +307,11 @@ jobs:
   # smoke: browser smoke tests for the pages that call an endpoint (e2e/):
   # say-less, paulgraham, creditcards, axbeat, the homepage audit band and the
   # copy counter. Every /api/ reply is faked, so nothing here touches a
-  # function, a model or Notion. Also /unblocked's pixel matrix
-  # (e2e/unblocked.spec.mjs), which fetches Google Fonts and needs the git
-  # history this job already checks out. Parallel with fast; desktop Chrome only.
+  # function, a model or Notion. Also /unblocked (e2e/unblocked.spec.mjs):
+  # the page, links, analytics, a byte check of v1 against the commit that
+  # shipped it (needs the git history this job checks out) and a preset
+  # subset of the pixel matrix; the full matrix is local only. Parallel with
+  # fast; desktop Chrome only.
   #
   # Gated in-job like a11y-perf, but decided BEFORE install so a PR that
   # cannot change what these pages run costs only a checkout. "Can change"

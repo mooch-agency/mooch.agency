@@ -24,7 +24,7 @@
 <meta name="twitter:image:alt" content="Unblocked. Type a headline, get a banner. Same words, same banner, every time.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/motion.css">
 <link rel="stylesheet" href="/ui.css">
@@ -158,7 +158,18 @@
   /* --ar is the banner's own width over height (set by the script from
      the chosen size; Bars is always 16:9). The canvas keeps that shape and
      never grows taller than --art-max-h, centred in the column. */
-  .stage { --ar: 16 / 9; --art-max-h: 56dvh; padding: 12px var(--gutter) 0; }
+  /* Phones: the banner and its headline stay pinned at the top of the
+     scrolling column, so every control change is visible as you make it. */
+  .stage {
+    --ar: 16 / 9;
+    --art-max-h: 34dvh;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 12px var(--gutter) 4px;
+    background: var(--paper);
+    box-shadow: 0 1px 0 var(--hairline);
+  }
   .stage-inner { width: 100%; }
   #art {
     display: block;
@@ -180,7 +191,9 @@
     row-gap: 2px;
   }
   .seed-wrap > .label { grid-area: label; }
-  .seed-wrap > .stepper { grid-area: stepper; }
+  .seed-wrap > .stepper, .seed-wrap > .hint { grid-area: stepper; }
+  /* In Braille the stepper's place holds the one limit worth knowing. */
+  .hint { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted-small); }
   .seed-wrap > .seed { grid-area: field; }
   .label {
     font-family: var(--mono);
@@ -328,79 +341,119 @@
     .seg-style input:checked + span { background: var(--black); }
   }
 
-  /* Label, size and pixels: quiet pills with the shadow border. 16px text,
-     so iOS never zooms in on focus. */
-  .text-in, .select, .wh input {
+  /* Size: Clusters' pill vocabulary as a grid of platform names, two rows
+     of three. The chosen name fills black, as a Clusters number does. */
+  .seg-grid {
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-rows: 36px;
+    height: auto;
+    border-radius: 21px; /* the options' 18px plus the 3px inset */
+  }
+  .seg-grid::before { display: none; }
+  .seg-grid span {
+    border-radius: 18px;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    transition: color var(--t-deliver) var(--ease-deliver), background-color var(--t-deliver) var(--ease-deliver);
+  }
+  .seg-grid input:checked + span { background: var(--black); }
+
+  /* A control that needs the whole row sits under its label, with its
+     value on the label's line, as every control does from 900px up. */
+  .field-wide {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "label trail" "control control";
+    row-gap: 8px;
+  }
+
+  /* Custom size and the label: hairline fields in mono, like the values
+     they sit beside. */
+  .wh { display: flex; align-items: center; gap: 10px; }
+  .num { flex: 1 1 0; min-width: 0; }
+  .by { color: var(--muted); }
+  .num input, .tag {
     display: block;
     width: 100%;
     height: 36px;
-    padding: 0 14px;
-    font-family: var(--sans);
-    font-size: 16px;
-    color: var(--ink);
-    background: var(--paper);
-    border: 0;
-    border-radius: 999px;
-    box-shadow: var(--shadow-border);
-    transition: box-shadow var(--t-deliver) var(--ease-deliver);
-  }
-  .text-in::placeholder { color: var(--muted); opacity: 1; }
-  .text-in:hover, .select:hover, .wh input:hover { box-shadow: var(--shadow-border-hover); }
-  .text-in:focus-visible, .select:focus-visible, .wh input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .select-wrap { position: relative; display: block; }
-  .select { appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer; }
-  .select-wrap::after {
-    content: '';
-    position: absolute;
-    right: 16px;
-    top: 50%;
-    width: 7px;
-    height: 7px;
-    margin-top: -6px;
-    border-right: 1.5px solid var(--ink);
-    border-bottom: 1.5px solid var(--ink);
-    transform: rotate(45deg);
-    pointer-events: none;
-  }
-  .wh { display: flex; align-items: center; gap: 8px; color: var(--muted); }
-  .wh input { flex: 1 1 0; min-width: 0; font-variant-numeric: tabular-nums; }
-
-  /* Ground: Auto (the colour the headline picked) and the six grounds, as
-     dots. The chosen one gets a black ring. */
-  .swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-  .swatch { position: relative; display: inline-flex; cursor: pointer; }
-  .swatch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-  .swatch > span {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-width: 32px;
-    height: 32px;
-    border-radius: 999px;
-    transition: box-shadow var(--t-deliver) var(--ease-deliver);
-  }
-  .swatch-auto > span {
-    padding: 0 12px 0 5px;
+    padding: 0 2px;
     font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: 0.06em;
+    font-size: 13px;
     color: var(--ink);
-    box-shadow: var(--shadow-border);
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--hairline-focus);
+    border-radius: 0;
+    transition: border-color var(--t-deliver) var(--ease-deliver);
   }
-  .swatch:hover > span { box-shadow: var(--shadow-border-hover); }
-  .swatch input:checked + span { box-shadow: 0 0 0 2px var(--black); }
-  .swatch input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .dot {
-    width: 22px;
-    height: 22px;
+  .num input { font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+  .num input::-webkit-inner-spin-button, .num input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .num input:hover, .tag:hover { border-bottom-color: var(--ink); }
+  .num input:focus-visible, .tag:focus-visible { outline: none; border-bottom-color: var(--black); box-shadow: 0 1px 0 var(--black); }
+  /* The label field echoes the label on the banner: a short rule, then
+     mono capitals. */
+  .tag-wrap { display: flex; align-items: center; gap: 10px; }
+  .tag-wrap::before { content: ''; flex: none; width: 18px; height: 1px; background: var(--ink); }
+  .tag { text-transform: uppercase; letter-spacing: 0.12em; }
+  .tag::placeholder { color: var(--muted); opacity: 1; }
+
+  /* Background: the dot is the motif. Auto (the colour your headline
+     picked) comes first, set apart by a hairline; the chosen dot gets a
+     black ring. Each 24px dot sits in a 40px target. */
+  .swatches { display: flex; flex-wrap: wrap; align-items: center; margin-inline: -8px; }
+  .swatch { position: relative; display: grid; place-items: center; width: 40px; height: 40px; cursor: pointer; }
+  .swatch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .swatch .dot {
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     background: var(--sw, var(--paper));
     box-shadow: var(--outline-image);
+    transition: box-shadow var(--t-deliver) var(--ease-deliver);
   }
+  .swatch input:checked + .dot { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--black); }
+  .swatch input:focus-visible + .dot { outline: 2px solid var(--ink); outline-offset: 6px; }
+  .swatch-auto { margin-inline-end: 9px; }
+  .swatch-auto::after { content: ''; position: absolute; inset-inline-end: -5px; top: 10px; bottom: 10px; width: 1px; background: var(--hairline); }
 
-  .check { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; font-size: 15px; color: var(--ink); cursor: pointer; }
-  .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--black); cursor: pointer; }
+  /* Show the words: a switch whose thumb is a dot, in the value slot the
+     way Reset sits beside Clusters. The label spans the row. */
+  .field.field-switch { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label trail"; row-gap: 0; }
+  .field-switch > .label { cursor: pointer; }
+  .switch { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; cursor: pointer; }
+  .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .track {
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--hairline);
+    transition: background-color var(--t-deliver) var(--ease-deliver);
+  }
+  .track::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--paper);
+    box-shadow: var(--shadow-border);
+    transition: transform var(--t-deliver) var(--ease-deliver);
+  }
+  .switch input:checked + .track { background: var(--black); }
+  .switch input:checked + .track::after { transform: translateX(16px); }
+  .switch input:focus-visible + .track { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* Touch: 44px targets, and 16px text in fields so iOS never zooms. */
+  @media (pointer: coarse) {
+    .seg { height: 44px; }
+    .seg-grid { height: auto; grid-auto-rows: 44px; }
+    .swatch { width: 44px; height: 44px; }
+    .swatches { margin-inline: -10px; }
+    .num input, .tag { height: 44px; font-size: 16px; }
+  }
 
   /* Sliders. The thumb is a bar, the same mark the banners are made of. */
   .range {
@@ -476,11 +529,16 @@
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
   .actions .pill { flex: 1 1 auto; }
   .actions .ghost { flex: none; }
-  /* Three buttons share the panel's row in Braille: the 2x one is short. */
-  #download-2x { padding-left: 16px; padding-right: 16px; }
+  /* What the download makes, and in Braille the 1x or 2x choice beside it. */
+  .spec-row { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+  .res { display: inline-flex; margin-inline-end: -10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; }
+  .res label { position: relative; display: grid; place-items: center; min-width: 40px; height: 32px; color: var(--muted-small); cursor: pointer; }
+  .res input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .res input:checked + span { color: var(--black); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .res input:disabled, .res input:disabled + span { opacity: 0.4; cursor: not-allowed; }
+  .res label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 4px; }
+  @media (pointer: coarse) { .res label { height: 44px; min-width: 44px; } }
   .spec {
-    display: none;
-    flex-basis: 100%;
     font-family: var(--mono);
     font-size: 11px;
     letter-spacing: 0.08em;
@@ -521,7 +579,6 @@
     .controls { grid-area: controls; }
     .actions { grid-area: actions; align-self: start; margin-top: 2px; flex-direction: column; align-items: stretch; }
     .actions .pill, .actions .ghost { flex: none; }
-    .spec { display: block; text-align: center; }
     .foot { grid-area: foot; margin-top: 28px; }
   }
 
@@ -579,6 +636,8 @@
       min-height: 0;
       padding: var(--top-pad) var(--stage-pad) var(--stage-pad);
       border-right: 1px solid var(--hairline);
+      position: static;
+      box-shadow: none;
       --art-max-h: calc(100cqh - var(--seed-block));
     }
     .stage-inner { width: min(100cqw, max(calc(var(--art-max-h) * var(--ar)), var(--seed-min-w)), 1320px); }
@@ -593,10 +652,9 @@
       min-height: 0;
     }
     .seg { height: 40px; }
-    .text-in, .select, .wh input { height: 40px; }
+    .seg-grid { height: auto; grid-auto-rows: 40px; }
     .range { height: 28px; }
     .actions { margin-top: clamp(20px, 4vh, 36px); }
-    .spec { display: block; }
     .foot { margin-top: auto; padding-top: 20px; }
   }
 
@@ -607,7 +665,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .seg::before, .seg span, .step, .range::-webkit-slider-thumb, .swatch > span { transition: none; }
+    .seg::before, .seg span, .step, .range::-webkit-slider-thumb, .swatch .dot, .track, .track::after { transition: none; }
   }
 </style>
 </head>
@@ -633,7 +691,8 @@
       <noscript><p class="noscript">Unblocked draws each banner in your browser, so it needs JavaScript switched on.</p></noscript>
       <div class="seed-wrap">
         <label class="label" for="seed" id="seed-label">Headline</label>
-        <textarea class="seed" id="seed" rows="1" maxlength="200" spellcheck="false" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="Type a headline">Decide slow</textarea>
+        <span class="hint" id="seed-hint">Up to 14 words</span>
+        <textarea class="seed" id="seed" aria-describedby="seed-hint" rows="1" maxlength="200" spellcheck="false" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="Type a headline">Decide slow</textarea>
         <div class="stepper" id="stepper" role="group" aria-label="Variation" hidden>
           <button type="button" class="step" id="prev" aria-label="Previous variation" title="Previous variation (&larr;)">&lsaquo;</button>
           <output class="no" id="variation" aria-live="polite">N&deg; 1</output>
@@ -655,46 +714,46 @@
 
       <!-- Braille (v2): the headline in braille dots, words laid on top. -->
       <div class="group" id="v2-controls">
-        <div class="field">
-          <label class="label" for="tag">Label</label>
-          <input class="text-in ctl" type="text" id="tag" maxlength="17" value="Essay" placeholder="None" autocomplete="off" spellcheck="false">
-        </div>
-        <div class="field">
-          <label class="label" for="size">Size</label>
-          <span class="select-wrap ctl">
-            <select class="select" id="size">
-              <option value="linkedin">LinkedIn, 1920 &times; 1080</option>
-              <option value="substack">Substack, 1456 &times; 1048</option>
-              <option value="x">X Articles, 2000 &times; 800</option>
-              <option value="square">Square, 1080 &times; 1080</option>
-              <option value="instagram">Instagram post, 1080 &times; 1350</option>
-              <option value="custom">Your own size</option>
-            </select>
-          </span>
+        <div class="field field-wide">
+          <span class="label" id="size-label">Size</span>
+          <div class="seg seg-grid ctl" role="radiogroup" aria-labelledby="size-label">
+            <label><input type="radio" name="size" value="linkedin" checked><span>LinkedIn</span></label>
+            <label><input type="radio" name="size" value="substack"><span>Substack</span></label>
+            <label><input type="radio" name="size" value="x"><span>X</span></label>
+            <label><input type="radio" name="size" value="square"><span>Square</span></label>
+            <label><input type="radio" name="size" value="instagram"><span>Instagram</span></label>
+            <label><input type="radio" name="size" value="custom"><span>Custom</span></label>
+          </div>
+          <output class="val trail" id="size-out">1920 &times; 1080</output>
         </div>
         <div class="field" id="custom-size" hidden>
           <span class="label" id="wh-label">Pixels</span>
           <div class="wh ctl" role="group" aria-labelledby="wh-label">
-            <input type="number" id="w" min="320" max="4000" step="1" value="1920" inputmode="numeric" aria-label="Width in pixels">
-            <span aria-hidden="true">&times;</span>
-            <input type="number" id="h" min="320" max="4000" step="1" value="1080" inputmode="numeric" aria-label="Height in pixels">
+            <label class="num"><span class="visually-hidden">Width in pixels</span><input type="number" id="w" min="320" max="4000" step="1" value="1920" inputmode="numeric"></label>
+            <span class="by" aria-hidden="true">&times;</span>
+            <label class="num"><span class="visually-hidden">Height in pixels</span><input type="number" id="h" min="320" max="4000" step="1" value="1080" inputmode="numeric"></label>
           </div>
         </div>
-        <div class="field">
-          <span class="label" id="ground-label">Ground</span>
+        <div class="field field-wide">
+          <span class="label" id="ground-label">Background</span>
           <div class="swatches ctl" id="grounds" role="radiogroup" aria-labelledby="ground-label">
-            <label class="swatch swatch-auto"><input type="radio" name="ground" value="seed" checked><span><span class="dot" aria-hidden="true"></span>Auto<span class="visually-hidden" id="auto-ground">, picked by the headline</span></span></label>
-            <label class="swatch"><input type="radio" name="ground" value="purple"><span><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Purple</span></span></label>
-            <label class="swatch"><input type="radio" name="ground" value="beige"><span><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Orangey beige</span></span></label>
-            <label class="swatch"><input type="radio" name="ground" value="teal"><span><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Teal</span></span></label>
-            <label class="swatch"><input type="radio" name="ground" value="blue"><span><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Blue</span></span></label>
-            <label class="swatch"><input type="radio" name="ground" value="white"><span><span class="dot" aria-hidden="true"></span><span class="visually-hidden">White</span></span></label>
-            <label class="swatch"><input type="radio" name="ground" value="black"><span><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Black</span></span></label>
+            <label class="swatch swatch-auto"><input type="radio" name="ground" value="seed" checked><span class="dot" aria-hidden="true"></span><span class="visually-hidden" id="auto-ground">Auto, picked from your headline</span></label>
+            <label class="swatch"><input type="radio" name="ground" value="purple"><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Purple</span></label>
+            <label class="swatch"><input type="radio" name="ground" value="beige"><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Orangey beige</span></label>
+            <label class="swatch"><input type="radio" name="ground" value="teal"><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Teal</span></label>
+            <label class="swatch"><input type="radio" name="ground" value="blue"><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Blue</span></label>
+            <label class="swatch"><input type="radio" name="ground" value="white"><span class="dot" aria-hidden="true"></span><span class="visually-hidden">White</span></label>
+            <label class="swatch"><input type="radio" name="ground" value="black"><span class="dot" aria-hidden="true"></span><span class="visually-hidden">Black</span></label>
           </div>
+          <output class="val trail" id="ground-out" aria-hidden="true">Auto</output>
         </div>
         <div class="field">
-          <span class="label">Text</span>
-          <label class="check ctl"><input type="checkbox" id="words" checked> Show the words</label>
+          <label class="label" for="tag">Label</label>
+          <span class="tag-wrap ctl"><input class="tag" type="text" id="tag" maxlength="17" value="Essay" placeholder="None" autocomplete="off" spellcheck="false"></span>
+        </div>
+        <div class="field field-switch">
+          <label class="label" for="words" id="words-label">Show the words</label>
+          <span class="switch trail"><input type="checkbox" role="switch" id="words" checked><span class="track" aria-hidden="true"></span></span>
         </div>
       </div>
 
@@ -727,9 +786,14 @@
 
     <div class="actions">
       <button type="button" class="pill" id="download">Download PNG</button>
-      <button type="button" class="ghost" id="download-2x" aria-label="Download PNG at 2x">2x</button>
       <button type="button" class="ghost" id="copy">Copy link</button>
-      <p class="spec" id="spec">1920 &times; 1080 PNG</p>
+      <div class="spec-row">
+        <p class="spec" id="spec">1920 &times; 1080 PNG</p>
+        <div class="res" id="res" role="radiogroup" aria-label="PNG size">
+          <label><input type="radio" name="res" value="1" checked><span>1&times;</span><span class="visually-hidden">, as shown</span></label>
+          <label><input type="radio" name="res" value="2"><span>2&times;</span><span class="visually-hidden" id="res2-note">, double the pixels</span></label>
+        </div>
+      </div>
     </div>
 
     <div class="foot">
@@ -953,7 +1017,7 @@
     var s = {
       style: 'v2', text: V2.text, n: DEFAULTS.n,
       clusters: DEFAULTS.clusters, scale: DEFAULTS.scale, darkness: DEFAULTS.darkness,
-      label: V2.label, size: V2.size, w: 1920, h: 1080, ground: V2.ground, words: V2.words
+      label: V2.label, size: V2.size, w: 1920, h: 1080, ground: V2.ground, words: V2.words, res: 1
     };
     try {
       var q = new URLSearchParams(location.search);
@@ -968,7 +1032,8 @@
       if (isFinite(sc)) s.scale = snap(sc, 0.6, 4, 10);
       var dk = parseFloat(q.get('darkness'));
       if (isFinite(dk)) s.darkness = snap(dk, 0.5, 1, 20);
-      if (q.has('label')) s.label = q.get('label').slice(0, 17);
+      // Seventeen characters, counted as characters: an emoji is never cut in half.
+      if (q.has('label')) s.label = Array.from(q.get('label')).slice(0, 17).join('');
       // size: a preset key, or WxH (clamped; a WxH that is a preset is that preset).
       var z = q.get('size') || '', m = /^(\d{1,5})x(\d{1,5})$/.exec(z);
       if (presetOf(z)) s.size = z;
@@ -1003,11 +1068,16 @@
   var ctx = art.getContext('2d', { willReadFrequently: true });
   var seed = $('seed'), prev = $('prev'), next = $('next'), variation = $('variation');
   var scale = $('scale'), darkness = $('darkness'), scaleOut = $('scale-out'), darkOut = $('darkness-out');
-  var reset = $('reset'), download = $('download'), download2x = $('download-2x'), copy = $('copy'), status = $('status');
+  var reset = $('reset'), download = $('download'), copy = $('copy'), status = $('status');
   var radios = Array.prototype.slice.call(document.querySelectorAll('input[name="clusters"]'));
   var styleRadios = Array.prototype.slice.call(document.querySelectorAll('input[name="style"]'));
   var groundRadios = Array.prototype.slice.call(document.querySelectorAll('input[name="ground"]'));
-  var tag = $('tag'), size = $('size'), wIn = $('w'), hIn = $('h'), words = $('words');
+  var tag = $('tag'), wIn = $('w'), hIn = $('h'), words = $('words');
+  var sizeRadios = Array.prototype.slice.call(document.querySelectorAll('input[name="size"]'));
+  var resRadios = Array.prototype.slice.call(document.querySelectorAll('input[name="res"]'));
+  // iOS Safari caps a canvas at 16,777,216 pixels; a 2x PNG past that would
+  // silently come out blank, so 2x is offered only below it.
+  var CANVAS_CAP = 16777216;
 
   /* ── Analytics: guarded, so a blocked script never throws into the page.
      The seed text and the label are never sent. */
@@ -1035,7 +1105,11 @@
   var measure = B.measurer(document.createElement('canvas').getContext('2d'));
   var latest = null, drawn = Promise.resolve(), generation = 0;
 
+  // The stage takes the banner's shape in the same step as the canvas, so
+  // the old picture is never shown stretched to the new shape.
+  function setShape(w, h) { $('stage').style.setProperty('--ar', String(w / h)); }
   function drawV1() {
+    setShape(W, H);
     if (art.width !== W || art.height !== H) { art.width = W; art.height = H; }
     paint(ctx, seedString(), state);
     var t = seedText();
@@ -1048,25 +1122,26 @@
   function v2Input() {
     return { headline: state.text, label: state.label, W: state.w, H: state.h, ground: state.ground, text: state.words };
   }
-  function fontsFor(inp) {
-    if (!document.fonts || !document.fonts.load) return Promise.resolve();
-    return Promise.all(B.fontFaces(inp).map(function (f) { return document.fonts.load(f.font, f.text); }))
-      .catch(function () { /* offline: draw with what the browser has */ });
-  }
+  // The banner's own fonts, self-hosted (see unblocked-braille.js). Offline,
+  // it draws with what the browser has rather than not at all.
+  function fonts() { return B.loadFonts(document).catch(function () {}); }
   function drawV2() {
     var g = ++generation, inp = v2Input();
     art.setAttribute('aria-busy', 'true');
-    return fontsFor(inp).then(function () {
+    return fonts().then(function () {
       if (g !== generation || state.style !== 'v2') return;
       var L = B.layout(inp, measure);
+      setShape(L.W, L.H);
       if (art.width !== L.W || art.height !== L.H) { art.width = L.W; art.height = L.H; }
       B.draw(ctx, L);
       latest = L;
       var gName = B.GROUNDS[L.ground].name.toLowerCase();
       art.setAttribute('aria-label', 'Banner: “' + B.seedOf(state.text) + '” spelled in braille dots on a ' + gName + ' ground' +
         (L.text ? ', with the headline' + (L.text.label ? ', the label' : '') + ' and mooch.agency on top.' : '.'));
-      $('auto-ground').textContent = ', ' + B.GROUNDS[L.art.seedGround].name.toLowerCase() + ', picked by the headline';
+      var picked = B.GROUNDS[L.art.seedGround].name.toLowerCase();
+      $('auto-ground').textContent = 'Auto, ' + picked + ', picked from your headline';
       document.querySelector('.swatch-auto .dot').style.setProperty('--sw', B.GROUNDS[L.art.seedGround].bg);
+      syncGroundName();
       art.setAttribute('aria-busy', 'false');
     });
   }
@@ -1113,20 +1188,33 @@
   }
   // The frame: the canvas keeps the banner's own aspect ratio, and the
   // spec line and the 2x button say what you will get.
+  // What the download will be: the pixel size, 1x or 2x, and whether 2x is
+  // possible at this size (see CANVAS_CAP).
   function syncFrame() {
-    var f = frame();
-    $('stage').style.setProperty('--ar', String(f.w / f.h));
-    $('spec').textContent = f.w + ' × ' + f.h + ' PNG';
-    download2x.setAttribute('aria-label', 'Download PNG at 2x, ' + 2 * f.w + ' × ' + 2 * f.h);
+    var f = frame(), canDouble = 4 * f.w * f.h <= CANVAS_CAP;
+    if (!canDouble) state.res = 1;
+    var k = state.style === 'v2' ? state.res : 1;
+    $('spec').textContent = k * f.w + ' × ' + k * f.h + ' PNG';
+    $('size-out').textContent = f.w + ' × ' + f.h;
     $('custom-size').hidden = state.size !== 'custom';
+    resRadios.forEach(function (r) {
+      r.checked = Number(r.value) === state.res;
+      if (r.value === '2') r.disabled = !canDouble;
+    });
+    $('res2-note').textContent = canDouble ? ', double the pixels' : ', not available at this size';
+  }
+  // The Background value: Auto, or the ground you picked, by name.
+  function syncGroundName() {
+    $('ground-out').textContent = state.ground === 'seed' ? 'Auto' : B.GROUNDS[state.ground].name;
   }
   function syncV2() {
     tag.value = state.label;
-    size.value = state.size;
+    sizeRadios.forEach(function (r) { r.checked = r.value === state.size; });
     wIn.value = String(state.w);
     hIn.value = String(state.h);
     words.checked = state.words;
     groundRadios.forEach(function (r) { r.checked = r.value === state.ground; });
+    syncGroundName();
   }
   function syncStyle() {
     var v1 = state.style === 'v1';
@@ -1134,7 +1222,8 @@
     $('v1-controls').hidden = !v1;
     $('v2-controls').hidden = v1;
     $('stepper').hidden = !v1;
-    download2x.hidden = v1;
+    $('seed-hint').hidden = v1;
+    $('res').hidden = v1;
     $('seed-label').textContent = v1 ? 'Seed' : 'Headline';
     $('algorithm').textContent = v1 ? 'Algorithm 1' : 'Algorithm 2';
     syncFrame();
@@ -1234,34 +1323,56 @@
     schedule();
     play('label');
   });
-  size.addEventListener('change', function () {
-    state.size = size.value;
-    var p = presetOf(state.size);
-    if (p) { state.w = p.w; state.h = p.h; }
-    syncV2();
-    syncFrame();
-    schedule();
-    play('size');
-  });
-  // Your own size: draws as you type (clamped to 320 to 4000), and the
-  // field shows the clamped number once you leave it.
-  [wIn, hIn].forEach(function (el) {
-    el.addEventListener('input', function () {
-      var v = parseFloat(el.value);
-      if (!isFinite(v)) return;
-      state[el === wIn ? 'w' : 'h'] = side(v);
+  sizeRadios.forEach(function (r) {
+    r.addEventListener('change', function () {
+      if (!r.checked) return;
+      state.size = r.value;
+      var p = presetOf(state.size);
+      if (p) { state.w = p.w; state.h = p.h; }
+      syncV2();
       syncFrame();
       schedule();
       play('size');
     });
-    el.addEventListener('change', function () { el.value = String(el === wIn ? state.w : state.h); });
+  });
+  // Your own size, clamped to 320 to 4000. Typing waits for a pause before
+  // it redraws, so 1500 never flashes a 1px then a 15px wide banner; leaving
+  // the field applies it at once and shows the clamped number.
+  var sizeTimer = 0;
+  function applySize(el) {
+    clearTimeout(sizeTimer);
+    var v = parseFloat(el.value);
+    if (!isFinite(v)) return;
+    state[el === wIn ? 'w' : 'h'] = side(v);
+    syncFrame();
+    schedule();
+    play('size');
+  }
+  [wIn, hIn].forEach(function (el) {
+    el.addEventListener('input', function () {
+      clearTimeout(sizeTimer);
+      sizeTimer = setTimeout(function () { applySize(el); }, 450);
+    });
+    el.addEventListener('change', function () {
+      applySize(el);
+      el.value = String(el === wIn ? state.w : state.h);
+    });
   });
   groundRadios.forEach(function (r) {
     r.addEventListener('change', function () {
       if (!r.checked) return;
       state.ground = r.value;
+      syncGroundName();
       schedule();
       play('ground');
+    });
+  });
+  resRadios.forEach(function (r) {
+    r.addEventListener('change', function () {
+      if (!r.checked) return;
+      state.res = Number(r.value);
+      syncFrame();
+      play('resolution');
     });
   });
   words.addEventListener('change', function () {
@@ -1313,44 +1424,61 @@
     a.click();
     a.remove();
   }
-  function saveBlob(canvas, name, btn) {
+  // Saves a canvas as a PNG. A browser that cannot make the image (out of
+  // memory, past its canvas limit) hands back no blob: say so plainly
+  // rather than saving nothing. done() runs only once the file is saved.
+  function saveBlob(canvas, name, btn, done) {
+    function fail() {
+      confirmOn(btn, 'Could not save');
+      say('Could not save the PNG. Try a smaller size.');
+    }
+    if (!canvas.toBlob) {
+      save(canvas.toDataURL('image/png'), name);
+      confirmOn(btn, 'Downloaded');
+      say('Downloaded ' + name);
+      return done();
+    }
     canvas.toBlob(function (blob) {
-      if (!blob) return;
+      if (!blob) return fail();
       var url = URL.createObjectURL(blob);
       save(url, name);
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
       confirmOn(btn, 'Downloaded');
       say('Downloaded ' + name);
+      done();
     }, 'image/png');
   }
 
   // Bars saves the canvas on screen, as it always has. Braille renders the
   // PNG afresh at 1x or 2x from the same layout, so 2x is the same design at
-  // double the pixels, never an upscale.
-  function downloadV2(res, btn) {
+  // double the pixels, never an upscale. The scratch canvas is released
+  // (width 0) as soon as its PNG exists, which matters on phones.
+  function downloadV2() {
+    var res = state.res;
     flush().then(function () {
       if (!latest) return;
       var c = document.createElement('canvas');
       c.width = latest.W * res;
       c.height = latest.H * res;
-      B.draw(c.getContext('2d', { willReadFrequently: true }), latest, { scale: res });
-      saveBlob(c, filename(res), btn);
+      var x = c.getContext('2d', { willReadFrequently: true });
+      if (!x) {
+        confirmOn(download, 'Could not save');
+        return say('Could not save the PNG. Try a smaller size.');
+      }
+      B.draw(x, latest, { scale: res });
+      saveBlob(c, filename(res), download, function () {
+        track('unblocked_download', eventData({ resolution: res }));
+      });
+      // toBlob copies the bitmap when it is called, so this is safe at once.
+      c.width = 0;
+      c.height = 0;
     });
-    track('unblocked_download', eventData({ resolution: res }));
   }
   download.addEventListener('click', function () {
-    if (state.style === 'v2') return downloadV2(1, download);
+    if (state.style === 'v2') return downloadV2();
     flush();
-    var name = filename();
-    if (art.toBlob) saveBlob(art, name, download);
-    else {
-      save(art.toDataURL('image/png'), name);
-      confirmOn(download, 'Downloaded');
-      say('Downloaded ' + name);
-    }
-    track('unblocked_download', eventData());
+    saveBlob(art, filename(), download, function () { track('unblocked_download', eventData()); });
   });
-  download2x.addEventListener('click', function () { downloadV2(2, download2x); });
 
   function shareUrl() {
     var q = new URLSearchParams();
@@ -1409,7 +1537,7 @@
      The banner paints just after the page's first frame, so the words and
      controls never wait on it. Download flushes it first if you are quicker. */
   B.GROUND_KEYS.forEach(function (k) {
-    var dot = document.querySelector('input[name="ground"][value="' + k + '"] + span .dot');
+    var dot = document.querySelector('input[name="ground"][value="' + k + '"] + .dot');
     if (dot) dot.style.setProperty('--sw', B.GROUNDS[k].bg);
   });
   syncShape();
