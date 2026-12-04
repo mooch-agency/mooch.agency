@@ -985,7 +985,11 @@ export async function run({ xToken, fetchImpl = fetch, root = ROOT, dry = DRY, b
   if (jsonChanged) writeFileSync(dataFile, nextJson);
   if (htmlChanged) writeFileSync(pageFile, nextHtml);
   // Keep md/creditcards.md (the Markdown copy agents get) in step with the bake.
-  if (htmlChanged) writeMarkdown();
+  // Only the real site has an md/ to refresh: writeMarkdown() rewrites this
+  // repo's md/, so a run against another root (the tests' sandboxes) must
+  // leave it alone. It used to rewrite it, and middleware.test.mjs, running
+  // alongside, now and then found md/slugs.js missing (about 1 run in 20).
+  if (htmlChanged && path.resolve(root) === ROOT) writeMarkdown();
   console.log(`${htmlChanged || jsonChanged ? '✓ wrote' : '= no changes to'} ${PAGE_FILE} + ${DATA_FILE}`);
 }
 

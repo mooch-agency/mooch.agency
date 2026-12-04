@@ -307,7 +307,11 @@ jobs:
   # smoke: browser smoke tests for the pages that call an endpoint (e2e/):
   # say-less, paulgraham, creditcards, axbeat, the homepage audit band and the
   # copy counter. Every /api/ reply is faked, so nothing here touches a
-  # function, a model or Notion. Parallel with fast; desktop Chrome only.
+  # function, a model or Notion. Also /unblocked (e2e/unblocked.spec.mjs):
+  # the page, links, analytics, a byte check of v1 against the commit that
+  # shipped it (needs the git history this job checks out) and a preset
+  # subset of the pixel matrix; the full matrix is local only. Parallel with
+  # fast; desktop Chrome only.
   #
   # Gated in-job like a11y-perf, but decided BEFORE install so a PR that
   # cannot change what these pages run costs only a checkout. "Can change"
@@ -347,7 +351,7 @@ jobs:
             # The step runs under bash -e, so without the fallback that
             # failure would fail the job instead of running the tests.
             files=$(git diff --name-only "origin/$BASE_REF"...HEAD -- \
-              index.html say-less.html paulgraham.html creditcards.html axbeat.html 'prompts/*.html' \
+              index.html say-less.html paulgraham.html creditcards.html axbeat.html unblocked.html 'prompts/*.html' fonts \
               ':(glob)*.js' ':(glob)*.css' api scripts/api-replies.mjs \
               e2e playwright.config.mjs package.json pnpm-lock.yaml .github/workflows/ci.yml) \
               || { echo "git diff against origin/$BASE_REF failed; running"; files="(unknown)"; }
