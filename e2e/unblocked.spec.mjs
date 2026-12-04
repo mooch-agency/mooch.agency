@@ -13,7 +13,8 @@
 //   overlay  text off vs on identical outside the plates
 // then size invariance (art alone and with the words), determinism and 2x.
 //
-// pnpm smoke (and CI) runs the five presets against a handful of headlines.
+// pnpm smoke (and CI) runs the five presets against a handful of headlines,
+// with a coarse vertical guard in place of the sub-pixel limits (see DOWN).
 // The full matrix, 12 sizes by 25 headlines, is local only, because pixel
 // measurements this fine are worth running on one known machine rather
 // than gating every PR on another OS's font rasteriser:
@@ -52,6 +53,16 @@ const HEADLINES = [
 // CI's subset leaves out the emoji headline: colour emoji come from the
 // system's emoji font, which differs between OSes.
 const MATRIX_HEADLINES = FULL ? HEADLINES : ['Decide slow.', 'Last week in AI #020', FOURTEEN, 'Café déjà vu', 'a', 'mooch'];
+// Vertical limits. Down is where rasterisers disagree: for the same font
+// file drawn at the same y, Chrome on Linux (FreeType) puts a glyph's ink up
+// to ~0.75px lower than Chrome on macOS (CoreText), while the dots, pure
+// geometry, land identically. GitHub's ubuntu runner measured "Decide slow."
+// at 1920x1080 with centre down 0.87px and gap down 1.71px, against 0.31 and
+// 0.6 on the Mac (across agreed to 0.04px). So the sub-pixel limits run only
+// in the full matrix, on the one known machine; everywhere else (pnpm smoke,
+// CI) a coarse guard still fails anything a reader could see, such as the
+// probe falling back to another serif, which read 6.5px and 13px.
+const DOWN = FULL ? { centre: 0.75, gap: 1.25 } : { centre: 2, gap: 3 };
 // Custom frames narrower than the 4:5 reference, where the headline is fitted to the frame itself.
 const NARROW = [[1080, 1920], [1080, 1500], [1080, 1440], [900, 1600], [1201, 2000], [600, 1000], [320, 2600], [320, 4000]];
 const LABELS = ['', 'Essay', 'A label far longer than seventeen characters', '🎉 Launch'];
@@ -349,9 +360,10 @@ test.describe('unblocked v2 matrix', () => {
         expect.soft(r.contrast, where(r) + ' contrast').toBeGreaterThanOrEqual(4.5);
         // Measured on this machine the centre is within 0.5px and the gaps
         // within 0.4px across and 1px down (whole-pixel baselines). The
-        // limits leave room for another OS's antialiasing.
+        // limits leave room for another OS's antialiasing across; down, see
+        // DOWN above.
         expect.soft(Math.abs(r.centre.dx), where(r) + ' centre across').toBeLessThanOrEqual(0.75);
-        expect.soft(Math.abs(r.centre.dy), where(r) + ' centre down').toBeLessThanOrEqual(0.75);
+        expect.soft(Math.abs(r.centre.dy), where(r) + ' centre down').toBeLessThanOrEqual(DOWN.centre);
         expect.soft(r.textOutsidePlates, where(r) + ' text off vs on').toBe(0);
         expect.soft(r.chipTextOut, where(r) + ' chip words inside the frame').toBe(0);
         // On the presets a dot is always visible either side, above and
@@ -362,7 +374,7 @@ test.describe('unblocked v2 matrix', () => {
           expect.soft(r.gapY, where(r) + ' no dot to measure to, down').not.toBeNull();
         }
         if (r.gapX) expect.soft(Math.abs(r.gapX.left - r.gapX.right), where(r) + ` gap across ${JSON.stringify(r.gapX)}`).toBeLessThanOrEqual(1);
-        if (r.gapY) expect.soft(Math.abs(r.gapY.above - r.gapY.below), where(r) + ` gap down ${JSON.stringify(r.gapY)}`).toBeLessThanOrEqual(1.25);
+        if (r.gapY) expect.soft(Math.abs(r.gapY.above - r.gapY.below), where(r) + ` gap down ${JSON.stringify(r.gapY)}`).toBeLessThanOrEqual(DOWN.gap);
       }
       if (PRESETS.includes(name)) {
         expect(rows.filter((r) => r.gapX).length, `${name}: cases measurable across`).toBe(MATRIX_HEADLINES.length);
