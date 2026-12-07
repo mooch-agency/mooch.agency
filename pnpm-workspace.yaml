@@ -23,3 +23,8 @@ packages:
 #
 # (A bare package name, which older pnpm needs, exempts every version.)
 minimumReleaseAge: 20160
+
+minimumReleaseAgeExclude:
+  # cross-spawn (via eslint and execa): command injection on Windows (high). 7.1.2 is the
+  # patched 7.x, pinned by the cross-spawn@^7 override in package.json.
+  - cross-spawn@7.1.2   # GHSA-w3gc-668g-rf8f; remove on 2026-12-13
