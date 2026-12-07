@@ -446,10 +446,10 @@ table.board tr.row:focus-visible {
    nothing at all. 3.5em on the rank, not 2.5em, because fixed layout plus
    ellipsis clipped the two-digit ranks ("10" rendered as "1..."); 9.5em on
    score fits its own header ("Website score"/"Docs score") rather than the
-   63px bar and numeral it holds (16 ticks at 3px plus 1px gaps), which need
-   far less.
+   bar and numeral it holds, which need far less (the bar is one 3px tick plus
+   a 1px gap per scored check: 63px at 16, 71px at 18 from 7 Dec 2026).
    Only rank and score carry a width, because only they hold something of a
-   fixed size: two digits, and a 63px bar beside "n/16". The four text columns
+   fixed size: two digits, and a bar beside "n/total". The four text columns
    declare none at all, which is what makes them equidistant: table-layout:
    fixed splits whatever is left of the row evenly between every column with
    no declared width, so the four come out identical at any container width
@@ -465,7 +465,9 @@ table.board col.c-ai { width:auto; }
 table.board col.c-plat { width:auto; }
 /* 12em, up from 9.5em, to hold the rank move after "13/17" (see .mv). At
    11.5em a two-digit score plus its marker overflowed the cell by ~7px, which
-   left those markers further right than a "6/17" row's (16 Nov 2026). */
+   left those markers further right than a "6/17" row's (16 Nov 2026).
+   Re-measured at 18 ticks (7 Dec 2026): no overflow at 1280px or 375px, on
+   either view. Re-measure if Cloudflare adds another scored check. */
 table.board col.c-score { width:12em; }
 
 /* URL, Built on and AI Rules change value with the view (the docs host has
@@ -893,15 +895,27 @@ function track(name, data) {
   try { if (window.va) window.va("event", { name: name, data: data || {} }); } catch (e) {}
 }
 
+/* Reader-facing name per check key. A key missing here prints raw in an opened
+   row (checkList() falls back to the key), so a check Cloudflare adds needs
+   its entry here in the same change that first bakes it. */
 var CHECK_NAME = {
   robotsTxt: "robots.txt reachable", sitemap: "sitemap.xml reachable",
   robotsTxtAiRules: "Rules for AI crawlers", contentSignals: "Content Signals",
   markdownNegotiation: "Markdown version",
+  /* Added with the 7 Dec 2026 scan, Cloudflare's 18th scored check. Its name
+     is Cloudflare's own, from its messages ("Site offers Search for Agents");
+     there is no fuller public definition, so the panel says no more. */
+  searchForAgents: "Search for Agents",
   linkHeaders: "Link headers", dnsAid: "Agent records in DNS",
   mcpServerCard: "Tool card", a2aAgentCard: "Agent card", agentSkills: "Skills index",
   apiCatalog: "API catalogue", authMd: "Sign-in guide", oauthDiscovery: "Sign-in metadata",
   oauthProtectedResource: "Protected resource metadata", webMcp: "Tools built into the page",
-  ard: "Capability manifest"
+  ard: "Capability manifest",
+  /* Added with the 2 Nov 2026 scan, Cloudflare's 17th scored check, but
+     unlabelled until 7 Dec, so opened rows showed the raw key. Named as
+     Cloudflare's own messages name it ("Personal Agent Protocol manifest not
+     found", "Personal Agent Protocol discovery is valid"). */
+  personalAgentProtocol: "Personal Agent Protocol"
 };
 var LEVEL_NAME = ["Not Ready","Basic Web Presence","Bot-Aware","Agent-Readable","Agent-Integrated","Agent-Native"];
 /* Checks Cloudflare runs but never scores. Derived, not asserted: the count in
@@ -938,8 +952,9 @@ function bars(found, total) {
      rects always draw, the same reasoning the old pie used for real wedges
      over a conic-gradient. Unfilled ticks use --pip-off so a 0/total host
      still reads as a present (if empty) bar instead of a gap in the row.
-     `total` is this host's own count of scored checks, not a hardcoded 16:
-     every host on the current scan carries all sixteen (see scoredChecks()),
+     `total` is this host's own count of scored checks, never hardcoded: it
+     went 16 to 17 on 2 Nov 2026 and 17 to 18 on 7 Dec 2026 (Search for
+     Agents), and every host on the 7 Dec scan carries all 18 (see scoredChecks()),
      but the bar has to hold whatever count a future scan actually returns. */
   var tw = 3, gap = 1, h = 16, w = total * (tw + gap) - gap;
   var svg = '<svg class="barmeter" width="' + w + '" height="' + h +
@@ -1228,7 +1243,14 @@ function hero(o) {
         "agent-readiness</a> scan against a protocol’s website and docs. It checks that agent signposts " +
         "exist, not whether they’re correct. Onchain AX, how well an agent can take onchain actions, is " +
         "TBD. Built on is whatever Cloudflare’s technology detection names, and it misses some " +
-        "sites, so Not detected is a gap in the scan.</p>" +
+        "sites, so Not detected is a gap in the scan. From the 7 Dec 2026 scan, scores are out of " +
+        "18 checks, up from 17, because Cloudflare added Search for Agents.</p>" +
+      /* The dated sentence above marks a change in Cloudflare's scored total,
+         so a reader comparing a score with an older screenshot knows why the
+         denominator moved. The figure itself is never hardcoded anywhere else:
+         every "x/total" on the page is counted off the baked data. Only the
+         interactive board carries it; the no-JS board's copy is baked by
+         scripts/axbeat-data.mjs (staticBoard) and changes only with a bake. */
     "</div></div>" +
   "</div>";
 }
