@@ -329,6 +329,30 @@ function kit() {
     }
     return { units: T.units, need: Math.min(B.HEAD_FLOOR, 0.5 * Math.min(B.HEAD_MAX, zFit)), zFit, lines: T.lines.map((l) => l.t + l.e) };
   }
+  // Glyphs sit where the font's own kerning puts them: the banner's first
+  // line, roman part, against the same text drawn with one fillText in the
+  // same face, size, spacing and start. Compares where each run of ink
+  // starts along several rows of the x-height; returns the largest shift.
+  async function kerning(headline, W, H) {
+    await fonts();
+    const L = B.layout({ headline, label: '', W, H, ground: 'white', text: true }, M), T = L.text, ln = T.lines[0];
+    const g = document.createElement('canvas'); g.width = W; g.height = H;
+    B.draw(g.getContext('2d', { willReadFrequently: true }), Object.assign({}, L, { colours: { bg: 'rgba(0,0,0,0)', mark: 'rgba(0,0,0,0)', head: BLACKC, chip: 'rgba(0,0,0,0)' } }), {});
+    const r = document.createElement('canvas'); r.width = W; r.height = H; const rx = r.getContext('2d', { willReadFrequently: true });
+    rx.font = B.FACES[0].replace(/\b100px\b/, T.size + 'px'); rx.letterSpacing = (-0.02 * T.size) + 'px'; rx.fillText(ln.t, ln.x, ln.y);
+    rx.letterSpacing = '0px';
+    const end = Math.ceil(ln.x + rx.measureText(ln.t).width - 0.02 * T.size * Array.from(ln.t).length);
+    let worst = 0, runs = 0;
+    for (const f of [0.1, 0.2, 0.3, 0.4]) {
+      const y = Math.round(ln.y - T.size * f), x0 = Math.max(0, Math.floor(ln.x)), w = end - x0;
+      const starts = (cv) => { const d = cv.getContext('2d').getImageData(x0, y, w, 1).data, xs = []; let on = false; for (let x = 0; x < w; x++) { const a = d[x * 4 + 3] > 128; if (a && !on) xs.push(x); on = a; } return xs; };
+      const a = starts(g), c = starts(r);
+      if (a.length !== c.length) return { worst: Infinity, runs: a.length + ' vs ' + c.length, line: ln.t };
+      runs += a.length;
+      for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i] - c[i]));
+    }
+    return { worst, runs, line: ln.t };
+  }
   async function pngHash(inp, scale) {
     await fonts();
     const r = render(B.layout(inp, M), { scale });
@@ -336,7 +360,7 @@ function kit() {
     const h = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
     return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
-  window.__ub = { analyse, crop, cropText, doubled, fairSize, pngHash };
+  window.__ub = { analyse, crop, cropText, doubled, fairSize, kerning, pngHash };
 }
 
 const report = [];
@@ -407,6 +431,19 @@ test.describe('unblocked v2 matrix', () => {
       for (const h of MATRIX_HEADLINES.concat(['Decide slow', 'mooch'])) {
         const r = await page.evaluate((x) => window.__ub.fairSize(x), { headline: h, label: 'Essay', W, H, ground: 'seed', text: true });
         expect.soft(r.units, `${W}x${H} "${h}" is ${r.units}u, needs ${r.need.toFixed(1)}u (${r.lines.join(' / ')})`).toBeGreaterThanOrEqual(r.need - 0.5);
+      }
+    }
+  });
+
+  test("glyphs keep the font's kerning (the pinched ee after a capital W)", async ({ page }) => {
+    // Tahi, 7 Dec: "why are the es like this. When I dont have a capital W
+    // they look normal". Each kern landed one glyph late; W to e is -6.2% em.
+    await open(page);
+    await page.evaluate(kit);
+    for (const h of ['Last Week in AI #021', 'Last week in AI #021', 'AVAILABLE TODAY now', 'Yes, To Water We go', 'Wave after wave']) {
+      for (const [W, H] of [[1920, 1080], [1080, 1350]]) {
+        const r = await page.evaluate(([t, w, hh]) => window.__ub.kerning(t, w, hh), [h, W, H]);
+        expect.soft(r.worst, `${W}x${H} "${r.line}": glyph starts off by up to ${r.worst}px over ${r.runs} runs`).toBeLessThanOrEqual(1);
       }
     }
   });

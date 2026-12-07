@@ -305,7 +305,16 @@
   // browser that draws a canvas gets the same advances. Width counts the
   // trailing spacing, as CSS does.
   function spacedWidth(M, t, f, ls) { return t ? M.width(t, f) + chars(t).length * ls : 0; }
-  function glyphX(M, cs, i, f, ls) { return (i ? M.width(cs.slice(0, i).join(''), f) : 0) + i * ls; }
+  // Where glyph i starts: the width of the text up to and including it,
+  // less its own width. That carries the kern between glyph i - 1 and glyph
+  // i onto glyph i. (Until 7 Dec this was the width of the text before it,
+  // which leaves that kern out, so each kern landed one glyph late: after a
+  // capital W, whose kern to "e" is -6.2% of the size, the first e of "Week"
+  // sat 12px right at 208px, against the second. Tahi: "why are the es like
+  // this".)
+  function glyphX(M, cs, i, f, ls) {
+    return (i ? M.width(cs.slice(0, i + 1).join(''), f) - M.width(cs[i], f) : 0) + i * ls;
+  }
 
   function smartQuotes(s) {
     return s.replace(/\.\.\./g, '…')
