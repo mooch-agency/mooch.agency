@@ -39,7 +39,7 @@ const ALL_SIZES = {
   ultrawide: [2560, 1080], odd: [1201, 631], 'three-to-one': [3000, 1000],
 };
 const PRESETS = ['linkedin', 'substack', 'x', 'square', 'instagram'];
-const LANDSCAPE = ['linkedin', 'substack', 'x'];
+const BESIDE = ['x'];
 const SIZES = FULL ? ALL_SIZES : Object.fromEntries(PRESETS.map((k) => [k, ALL_SIZES[k]]));
 
 const FOURTEEN = 'The quiet case for deciding slowly and shipping fast when everyone else is rushing';
@@ -277,12 +277,14 @@ function kit() {
     }
     return { pixels: n, max, w: a.w, h: a.h };
   }
-  // One design everywhere, with the words on: at the same height, a preset
-  // is the centre crop of the narrowest preset shape (4:5), words, plate
-  // and all. Only the corner chips differ, since they follow the corners.
+  // One design per family, with the words on: at the same height, a preset
+  // is the centre crop of its family's narrowest shape (4:5 for Square and
+  // Instagram, 16:9 for LinkedIn, Substack and X), words, plate and all.
+  // Only the corner chips differ, since they follow the corners.
   async function cropText(W, H, headline, label) {
     await fonts();
-    let Wr = Math.ceil(H * B.REF_ASPECT);
+    // The narrowest frame in this frame's family: 4:5 or 16:9.
+    let Wr = Math.ceil(H * B.reference(W, H).aspect);
     if (Wr % 2 !== W % 2) Wr++;
     const off = (W - Wr) / 2;
     const La = B.layout({ headline, label, W, H, ground: 'seed', text: true }, M), Lr = B.layout({ headline, label, W: Wr, H, ground: 'seed', text: true }, M);
@@ -308,7 +310,7 @@ function kit() {
     const T = B.layout(inp, M).text, hw = B.headlineWords(inp.headline, false), ws = hw.words, N = ws.length;
     const lineW = (a, b) => M.width(ws.slice(a, b === N ? N - 1 : b).join(' ') + (b === N && b - 1 > a ? ' ' : ''), B.FACES[0]) +
       (b === N ? M.width(ws[N - 1] + hw.stop, B.FACES[1]) : 0);
-    const refW = Math.min(540 * B.REF_ASPECT, inp.W * 540 / inp.H);
+    const refW = B.reference(inp.W, inp.H).refW;
     let zFit = 0;
     for (let n = 1; n <= Math.min(5, N); n++) {
       let best = Infinity;
@@ -370,11 +372,14 @@ test.describe('unblocked v2 matrix', () => {
         expect.soft(r.textOutsidePlates, where(r) + ' text off vs on').toBe(0);
         expect.soft(r.chipTextOut, where(r) + ' chip words inside the frame').toBe(0);
         // Above and below, a dot is always visible on the presets, so a gap
-        // that cannot be measured there is a failure, not a skip. Across, on
-        // the landscape presets: on Square and Instagram a wide headline's
-        // plate may cover the middle row, which is what gives it its air.
+        // that cannot be measured there is a failure, not a skip. Across,
+        // only on X Articles: on a preset the shape of its family reference
+        // (Instagram for 4:5; LinkedIn and Substack for 16:9) a wide
+        // headline's plate may cover the middle row, which is what gives it
+        // its air. X is 1.4 times as wide as its reference, so the dots
+        // beside the words show there for every headline in the matrix.
         if (PRESETS.includes(name)) expect.soft(r.gapY, where(r) + ' no dot to measure to, down').not.toBeNull();
-        if (LANDSCAPE.includes(name)) expect.soft(r.gapX, where(r) + ' no dot to measure to, across').not.toBeNull();
+        if (BESIDE.includes(name)) expect.soft(r.gapX, where(r) + ' no dot to measure to, across').not.toBeNull();
         // The words breathe: the dots beside them are no nearer than the
         // dots above and below (2px for antialiasing on both measurements).
         if (r.gapX && r.gapY) {
@@ -385,7 +390,7 @@ test.describe('unblocked v2 matrix', () => {
         if (r.gapY) expect.soft(Math.abs(r.gapY.above - r.gapY.below), where(r) + ` gap down ${JSON.stringify(r.gapY)}`).toBeLessThanOrEqual(DOWN.gap);
       }
       if (PRESETS.includes(name)) {
-        if (LANDSCAPE.includes(name)) expect(rows.filter((r) => r.gapX).length, `${name}: cases measurable across`).toBe(MATRIX_HEADLINES.length);
+        if (BESIDE.includes(name)) expect(rows.filter((r) => r.gapX).length, `${name}: cases measurable across`).toBe(MATRIX_HEADLINES.length);
         expect(rows.filter((r) => r.gapY).length, `${name}: cases measurable down`).toBe(MATRIX_HEADLINES.length);
       }
       const worst = (f) => Math.max(0, ...rows.map(f).filter((v) => v != null));
@@ -434,7 +439,7 @@ test.describe('unblocked v2 matrix', () => {
     }
   });
 
-  test('one design with the words on: each preset is the centre crop of the 4:5 reference', async ({ page }) => {
+  test('one design per family with the words on: each preset is the centre crop of its family reference (4:5 or 16:9)', async ({ page }) => {
     test.setTimeout(180_000);
     await open(page);
     await page.evaluate(kit);

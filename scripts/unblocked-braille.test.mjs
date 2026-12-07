@@ -114,12 +114,15 @@ test('plates: symmetric, no dot cut, no orphan, at every size', () => {
   }
 });
 
-test('one design everywhere: every preset sets the headline exactly as Instagram does, scaled', () => {
+test('one design per family: every preset sets the headline exactly as its family reference does, scaled', () => {
+  // Upright and square frames are crops of 4:5 (Instagram); landscape ones of 16:9 (LinkedIn).
+  const families = { upright: [1080, 1350], landscape: [1920, 1080] };
   for (const h of TEXTS) {
-    const ref = lay(h, 1080, 1350), r = ref.text, rs = ref.s;
     for (const [W, H] of PRESETS) {
-      const L = lay(h, W, H), T = L.text, s = L.s;
-      assert.equal(T.units, r.units, `${h} ${W}x${H}: size`);
+      const fam = B.reference(W, H).family, [RW, RH] = families[fam];
+      assert.equal(B.reference(W, H).ownWidth, false, `${W}x${H}: a preset narrower than its family's shape`);
+      const ref = lay(h, RW, RH), r = ref.text, rs = ref.s, L = lay(h, W, H), T = L.text, s = L.s;
+      assert.equal(T.units, r.units, `${h} ${W}x${H} (${fam}): size`);
       assert.deepEqual(T.lines.map((l) => l.t + l.e), r.lines.map((l) => l.t + l.e), `${h} ${W}x${H}: line breaks`);
       for (const k of ['x0', 'x1', 'y0', 'y1']) {
         const c = k[0] === 'x' ? L.art.cx : L.art.cy, rc = k[0] === 'x' ? ref.art.cx : ref.art.cy;
@@ -128,6 +131,16 @@ test('one design everywhere: every preset sets the headline exactly as Instagram
       assert.ok(Math.abs(T.plate.r / s - r.plate.r / rs) < 1e-6, `${h} ${W}x${H}: plate corner`);
     }
   }
+  assert.deepEqual(PRESETS.map(([W, H]) => B.reference(W, H).family), ['landscape', 'landscape', 'landscape', 'upright', 'upright']);
+});
+
+test('the families meet at 5:4: just under it is set on 4:5, at or over it on its own width up to 16:9', () => {
+  assert.equal(B.reference(1349, 1080).family, 'upright');
+  assert.equal(B.reference(1349, 1080).refW, 432);
+  assert.equal(B.reference(1350, 1080).family, 'landscape');
+  assert.equal(B.reference(1350, 1080).refW, 675);
+  assert.equal(B.reference(1920, 1080).refW, 960);
+  assert.equal(B.reference(4000, 320).refW, 960);
 });
 
 test('the words breathe: side air at least the air above and below, whole cells, the middle track only', () => {
@@ -179,8 +192,8 @@ test('narrow custom frames fit the words to the frame instead of squeezing them 
     assert.equal(B.cutMarks(T.plate, L.art).length, 0);
     assert.equal(splitCells(L, T.plate), 0, `${W}x${H}: plate splits a cell`);
   }
-  // Presets still keep their column: these rules never touch a 4:5 or wider frame.
-  assert.equal(lay('Decide slow', 1080, 1350).text.units, lay('Decide slow', 1920, 1080).text.units);
+  // Square is set exactly as Instagram is: these rules never touch a frame at 4:5 or wider.
+  assert.equal(lay('Decide slow', 1080, 1350).text.units, lay('Decide slow', 1080, 1080).text.units);
 });
 
 test('Chinese and Japanese headlines close on their own full stop', () => {

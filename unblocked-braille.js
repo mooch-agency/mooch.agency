@@ -82,7 +82,10 @@
   var RING_W = 1.2;      // ring stroke, drawn inside the dot's edge so a ring and a dot have the same outline
   var RING_ALPHA = 0.3;
   var AIR = 2;           // between a plate edge and any dot it leaves visible
-  var REF_ASPECT = 0.8;  // the headline is set on a frame this wide for its height: Instagram, 4:5
+  // The headline is set on a reference frame, one per family of shapes
+  // (see reference() below): Instagram's 4:5 for upright and square frames,
+  // 16:9 (LinkedIn, Substack) for landscape ones, which start at 5:4.
+  var REF_ASPECT = 0.8, LANDSCAPE_ASPECT = 16 / 9, LANDSCAPE_FROM = 1.25;
   var STRIP = 600;       // how far past the reference's edges the headline's plate may look, in u
 
   // Six-dot braille, dots 1-2-3 down the left column and 4-5-6 down the right.
@@ -497,19 +500,27 @@
   }
 
   /* ── The headline, set once in design units ────────────────────────────
-     One design everywhere (Tahi, 4 Dec 2026): the headline's size, its line
-     breaks and its plate are set on a reference frame, the narrowest preset
-     shape (Instagram, 4:5, so 432 x 540u), and reused unchanged at every
-     size, scaled by s. A wider frame only shows more cells either side. A
-     custom frame narrower than 4:5 is its own reference, so the words fit.
+     One design per family of shapes (Tahi, 4 Dec 2026; two families since
+     7 Dec): the headline's size, its line breaks and its plate are set on a
+     reference frame and reused unchanged at every size in the family,
+     scaled by s. A wider frame only shows more cells either side.
+       - Upright and square frames (narrower than 5:4) use Instagram's 4:5,
+         432 x 540u. Square and Instagram are crops of it.
+       - Landscape frames (5:4 and wider) use 16:9, 960 x 540u, the
+         narrowest landscape preset: LinkedIn and Substack are 16:9, X
+         Articles (5:2) a crop. So short headlines get the room for one line.
+       - A frame narrower than its family's shape (under 4:5, or between 5:4
+         and 16:9) is its own reference, so the words fit it.
+     The step between families is at 5:4: a frame just narrower is set on
+     4:5, one just wider on its own width, about 675u.
      On the reference:
        - the words fit its width, 0.3em clear of each edge;
        - the words breathe (Tahi, 7 Dec: "why so bunched and tight"): the
          nearest visible dot beside them is at least as far from their ink
          as the dots above and below are from their cap and baseline. The
-         plate covers whole cells out to that distance, past the 4:5 frame
-         if it must, so on Square and Instagram a wide headline's plate
-         covers the middle row. (Until 7 Dec the plate had to keep a dot
+         plate covers whole cells out to that distance, past the reference
+         frame if it must, so on Square and Instagram a wide headline's
+         plate covers the middle row. (Until 7 Dec the plate had to keep a dot
          column inside the 4:5 frame, which capped it at the innermost
          gutter: "Last Week in AI #021" got 107px on LinkedIn, two lines,
          19u from the dots beside it against 89u above and below.)
@@ -522,10 +533,22 @@
          5 lines), and only below 20u are words over 22 characters cut.
      Ink widths are measured once at 100px and scaled, so nothing here
      depends on the frame's pixel size. Sizes step in half units. */
-  function designText(seed, headline, refW, M) {
+  // The reference a frame's headline is set on: its family's shape, or the
+  // frame itself if it is narrower than that shape. ownWidth marks the
+  // latter, and tall the frames narrower than 4:5, the only ones where the
+  // plate may cover the outer tracks.
+  function reference(W, H) {
+    var aspect = W / H, family = aspect >= LANDSCAPE_FROM - 1e-9 ? LANDSCAPE_ASPECT : REF_ASPECT;
+    var refAspect = Math.min(family, aspect);
+    return { family: family === LANDSCAPE_ASPECT ? 'landscape' : 'upright', aspect: refAspect, refW: refAspect * UNIT_H,
+      ownWidth: aspect < family - 1e-9, tall: aspect < REF_ASPECT - 1e-9 };
+  }
+
+  function designText(seed, headline, ref, M) {
+    var refW = ref.refW;
     // The reference's own lattice, run on past its edges: the plate may
-    // reach beyond the 4:5 frame, and the dots there are the ones a wider
-    // preset shows beside the words. Positions about the centre do not
+    // reach beyond the reference frame, and the dots there are the ones a
+    // wider frame in the family shows beside the words. Positions about the centre do not
     // depend on the frame, so this is the same lattice every preset crops.
     var R = art(seed, refW + 2 * STRIP, UNIT_H), ls = HEAD_LS * 100;
     var fN = font('normal', 100, SERIF), fI = font('italic', 100, SERIF), fb = M.box(fN), cap = M.capHeight(fN, 100);
@@ -613,7 +636,7 @@
     // outer tracks too: on the presets it never blanks the art. The first
     // to reach the floor wins, failing that whichever gives bigger words.
     var d = null;
-    (refW < UNIT_H * REF_ASPECT - 1e-9 ? [false, true] : [false]).forEach(function (t) {
+    (ref.tall ? [false, true] : [false]).forEach(function (t) {
       if (d && d.size >= HEAD_FLOOR) return;
       tall = t;
       var got = attempt(false, HEAD_MIN) || attempt(true, HEAD_MIN) || attempt(true, 0.5);
@@ -645,7 +668,7 @@
     if (!inp.text) return out;
 
     // The headline: set once in design units, scaled by s.
-    var D = designText(seed, inp.headline, Math.min(UNIT_H * REF_ASPECT, W * UNIT_H / H), M);
+    var D = designText(seed, inp.headline, reference(W, H), M);
     var cx = A.cx, cy = A.cy, size = D.size * s, lines = D.lines.map(function (l) { return { t: l.t, e: l.e, words: l.words }; });
 
     // Centre the words at this pixel size. Across: each line's drawn ink on
@@ -866,6 +889,7 @@
   var api = {
     PRESETS: PRESETS, GROUNDS: GROUNDS, GROUND_KEYS: GROUND_KEYS, MIN_SIDE: MIN_SIDE, MAX_SIDE: MAX_SIDE,
     HEAD_MAX: HEAD_MAX, HEAD_FLOOR: HEAD_FLOOR, HEAD_MIN: HEAD_MIN, REF_ASPECT: REF_ASPECT,
+    LANDSCAPE_ASPECT: LANDSCAPE_ASPECT, LANDSCAPE_FROM: LANDSCAPE_FROM, reference: reference,
     seedOf: seedOf, lettersOf: lettersOf, headlineWords: headlineWords, art: art, layout: layout,
     draw: draw, measurer: measurer, colours: colours, contrast: contrast, loadFonts: loadFonts, FACES: FACES,
     // For the tests: the plate geometry's building blocks.
