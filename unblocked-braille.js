@@ -83,6 +83,7 @@
   var RING_ALPHA = 0.3;
   var AIR = 2;           // between a plate edge and any dot it leaves visible
   var REF_ASPECT = 0.8;  // the headline is set on a frame this wide for its height: Instagram, 4:5
+  var STRIP = 600;       // how far past the reference's edges the headline's plate may look, in u
 
   // Six-dot braille, dots 1-2-3 down the left column and 4-5-6 down the right.
   var BRAILLE = {
@@ -502,9 +503,18 @@
      size, scaled by s. A wider frame only shows more cells either side. A
      custom frame narrower than 4:5 is its own reference, so the words fit.
      On the reference:
-       - the plate snaps to whole cells, stays inside the middle track (never
-         into the top or bottom one), and leaves at least one dot column of
-         the middle track visible either side, inside the frame;
+       - the words fit its width, 0.3em clear of each edge;
+       - the words breathe (Tahi, 7 Dec: "why so bunched and tight"): the
+         nearest visible dot beside them is at least as far from their ink
+         as the dots above and below are from their cap and baseline. The
+         plate covers whole cells out to that distance, past the 4:5 frame
+         if it must, so on Square and Instagram a wide headline's plate
+         covers the middle row. (Until 7 Dec the plate had to keep a dot
+         column inside the 4:5 frame, which capped it at the innermost
+         gutter: "Last Week in AI #021" got 107px on LinkedIn, two lines,
+         19u from the dots beside it against 89u above and below.)
+       - the plate stays inside the middle track (off the top and bottom
+         ones) unless the lines cannot otherwise reach the floor;
        - the size is the largest that allows, up to 104u: one line shrinks to
          the 76u floor first, then 2 or 3 balanced lines (fewest first, no
          orphan, no weak break) are tried the same way;
@@ -513,30 +523,21 @@
      Ink widths are measured once at 100px and scaled, so nothing here
      depends on the frame's pixel size. Sizes step in half units. */
   function designText(seed, headline, refW, M) {
-    var R = art(seed, refW, UNIT_H), ls = HEAD_LS * 100;
+    // The reference's own lattice, run on past its edges: the plate may
+    // reach beyond the 4:5 frame, and the dots there are the ones a wider
+    // preset shows beside the words. Positions about the centre do not
+    // depend on the frame, so this is the same lattice every preset crops.
+    var R = art(seed, refW + 2 * STRIP, UNIT_H), ls = HEAD_LS * 100;
     var fN = font('normal', 100, SERIF), fI = font('italic', 100, SERIF), fb = M.box(fN), cap = M.capHeight(fN, 100);
-    var cols = R.marks.filter(function (m) { return Math.abs(m.y - R.cy) < 1e-9 && Math.abs(m.x - R.cx) <= refW / 2; })
-      .map(function (m) { return Math.abs(m.x - R.cx); });
-    // Limits, each { most, inkMax }: most is how far the plate may reach
-    // (half-width, half-height), inkMax how wide the words may be (half,
-    // with the plate's least padding).
-    //   keepColumn: the plate stops short of the outermost dot column of the
-    //     middle track that sits inside the frame, and off the outer tracks.
-    //     This is the rule on the 4:5 reference, so on every preset.
-    //   fitWidth: for a custom frame narrower than 4:5, where keeping a
-    //     column would squeeze the words into the innermost gutter (a 9:16
-    //     story gave "Decide slow" 50px). The words fit the frame's width;
-    //     the plate, still whole cells, may cover the middle row and run
-    //     past the frame's edges, and stays off the outer tracks.
-    //   fitTall: the same, and the plate may cover the outer tracks too,
-    //     only if the words cannot otherwise reach the floor.
-    var col = cols.length ? Math.max.apply(null, cols) - R.r - AIR : null, HH = TRACK_GAP - DOT_PITCH - DOT_R - AIR;
-    var keepColumn = col === null ? null : { most: { hw: col, hh: HH }, inkMax: col };
-    var fitWidth = { most: { hw: Infinity, hh: HH }, inkMax: refW / 2 };
-    var fitTall = { most: { hw: Infinity, hh: Infinity }, inkMax: refW / 2 };
-    var most, inkMax;
+    // Whole cells as obstacles, and the middle track's cells folded about
+    // the centre: [inner edge, outer edge] of each, AIR included.
     var cells = cellBoxes(R, R.cx, R.cy);
+    var middle = cells.filter(function (o) { return o.y0 < 0 && o.y1 > 0; }).map(function (o) { return fold(o.x0, o.x1); });
+    // The band the plate keeps to, and the edge of the outer tracks' nearest
+    // dots, both measured from the centre.
+    var OUTER = TRACK_GAP - DOT_PITCH - DOT_R, HH = OUTER - AIR;
     function box(p) { return { x0: R.cx - p.hw, x1: R.cx + p.hw, y0: R.cy - p.hh, y1: R.cy + p.hh, r: 0 }; }
+    var tall = false;
 
     function attempt(cut, lowest) {
       var hw = headlineWords(headline, cut), words = hw.words, N = words.length, last = N - 1, cache = {};
@@ -563,21 +564,30 @@
         }
         var weak = b.weak && n > 1;
         var lh = 100 * HEAD_LH, b1 = (cap - (n - 1) * lh) / 2, top = b1 - ((lh - (fb.ascent + fb.descent)) / 2 + fb.ascent);
-        return { lines: lines, half: half, halfH: Math.max(-top, top + n * lh), weak: weak };
+        // capHalf: half the span from the first cap top to the last baseline.
+        return { lines: lines, half: half, halfH: Math.max(-top, top + n * lh), capHalf: (cap + (n - 1) * lh) / 2, weak: weak };
       }
       function plateAt(sh, z) {
-        var k = z / 100;
-        var want = { hw: sh.half * k + PAD_X * z, hh: sh.halfH * k + PAD_Y * z };
-        var floor = { hw: sh.half * k + PAD_X_MIN * z, hh: sh.halfH * k + PAD_Y_MIN * z };
-        if (floor.hw > inkMax || floor.hh > most.hh) return null;
-        var p = settleSymmetric(cells, want, floor, most);
+        var k = z / 100, ink = sh.half * k;
+        if (ink + PAD_X_MIN * z > refW / 2) return null;
+        var hh = { want: sh.halfH * k + PAD_Y * z, floor: sh.halfH * k + PAD_Y_MIN * z };
+        if (!tall && hh.floor > HH) return null;
+        // Side air no less than the air above and below: every middle-row
+        // cell with a dot nearer the ink than that is covered, whole.
+        var air = tall ? PAD_X * z : Math.max(PAD_X * z, OUTER - sh.capHalf * k), cover = 0;
+        middle.forEach(function (b) { if (b[0] + AIR + 0.01 < ink + air) cover = Math.max(cover, b[1]); });
+        var floor = { hw: Math.max(ink + PAD_X_MIN * z, cover), hh: hh.floor };
+        var want = { hw: Math.max(floor.hw, ink + PAD_X * z), hh: hh.want };
+        var p = settleSymmetric(cells, want, floor, { hw: Infinity, hh: tall ? Infinity : HH });
         return p && !cutMarks(box(p), R).length ? p : null;
       }
       function largest(sh, hi, lo) {
         for (var z = Math.floor(hi * 2) / 2; z >= lo; z -= 0.5) { var p = plateAt(sh, z); if (p) return { size: z, plate: p, lines: sh.lines }; }
         return null;
       }
-      function ceiling(sh) { return Math.min(HEAD_MAX, inkMax / (sh.half / 100 + PAD_X_MIN), most.hh / (sh.halfH / 100 + PAD_Y_MIN)); }
+      function ceiling(sh) {
+        return Math.min(HEAD_MAX, refW / 2 / (sh.half / 100 + PAD_X_MIN), tall ? Infinity : HH / (sh.halfH / 100 + PAD_Y_MIN));
+      }
       var shapes = [], n, r;
       for (n = 1; n <= HEAD_LINES_MAX; n++) shapes[n] = shape(n);
       // At the floor or above: fewest lines first, never a weak break.
@@ -598,20 +608,17 @@
       });
       return best[1] && (!best[0] || best[1].size >= 1.25 * best[0].size) ? best[1] : best[0];
     }
-    function solve(lim) {
-      if (!lim) return null;
-      most = lim.most;
-      inkMax = lim.inkMax;
-      return attempt(false, HEAD_MIN) || attempt(true, HEAD_MIN) || attempt(true, 0.5);
-    }
-    // The first set of limits that reaches the floor wins; failing that,
-    // whichever gives the biggest words. Presets only ever use keepColumn.
-    var tries = refW < UNIT_H * REF_ASPECT - 1e-9 ? [keepColumn, fitWidth, fitTall] : [keepColumn || fitWidth], d = null;
-    for (var t = 0; t < tries.length; t++) {
-      var got = solve(tries[t]);
+    // Inside the middle track first. Only on a custom frame narrower than
+    // 4:5, and only if that cannot reach the floor, may the plate cover the
+    // outer tracks too: on the presets it never blanks the art. The first
+    // to reach the floor wins, failing that whichever gives bigger words.
+    var d = null;
+    (refW < UNIT_H * REF_ASPECT - 1e-9 ? [false, true] : [false]).forEach(function (t) {
+      if (d && d.size >= HEAD_FLOOR) return;
+      tall = t;
+      var got = attempt(false, HEAD_MIN) || attempt(true, HEAD_MIN) || attempt(true, 0.5);
       if (got && (!d || got.size > d.size)) d = got;
-      if (d && d.size >= HEAD_FLOOR) break;
-    }
+    });
     if (!d) {
       // A custom frame so narrow that no plate can snap inside it: one line
       // at HEAD_MIN on a plate grown out to the next gaps, wherever they are.

@@ -400,8 +400,11 @@
   /* Background: the dot is the motif. Auto (the colour your headline
      picked) comes first, set apart by a hairline; the chosen dot gets a
      black ring. Each 24px dot sits in a 40px target. */
-  .swatches { display: flex; flex-wrap: wrap; align-items: center; margin-inline: -8px; }
-  .swatch { position: relative; display: grid; place-items: center; width: 40px; height: 40px; cursor: pointer; }
+  /* One row, always: in a narrow panel the targets give up a little width
+     (down to 30px, the dots stay 24px) rather than drop black onto a
+     second line on its own. */
+  .swatches { display: flex; flex-wrap: nowrap; align-items: center; margin-inline: -8px; }
+  .swatch { position: relative; display: grid; place-items: center; flex: 0 1 40px; min-width: 30px; height: 40px; cursor: pointer; }
   .swatch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
   .swatch .dot {
     width: 24px;
@@ -452,7 +455,7 @@
   @media (max-width: 899px) {
     .seg-style { height: 50px; } /* 44px options inside the 3px inset */
     .seg-grid { grid-auto-rows: 44px; }
-    .swatch { width: 44px; height: 44px; }
+    .swatch { flex-basis: 44px; height: 44px; }
     .swatches { margin-inline: -10px; }
     .num input, .tag { height: 44px; font-size: 16px; }
   }

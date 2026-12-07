@@ -130,13 +130,21 @@ test('one design everywhere: every preset sets the headline exactly as Instagram
   }
 });
 
-test('on the 4:5 reference: whole cells, the middle track only, a dot column left either side', () => {
+test('the words breathe: side air at least the air above and below, whole cells, the middle track only', () => {
+  // Tahi, 7 Dec: "why so bunched and tight". In a frame wide enough to show
+  // the dots beside the words, the nearest one is at least as far from the
+  // ink as the outer tracks' dots are from the cap top and the baseline.
   for (const h of TEXTS) {
-    const L = lay(h, 1080, 1350), A = L.art, P = L.text.plate, s = L.s;
+    const L = lay(h, 4000, 540), A = L.art, T = L.text, P = T.plate, s = L.s;
     assert.equal(splitCells(L, P), 0, `${h}: plate splits a cell`);
     assert.ok((P.y1 - A.cy) / s <= 200 - 48 - 17 + 1e-6, `${h}: plate reaches the outer tracks`);
-    const visible = A.marks.filter((m) => Math.abs(m.y - A.cy) < 1e-6 && m.x > P.x1 && m.x < L.W);
-    assert.ok(visible.length > 0, `${h}: no dot column visible beside the plate`);
+    // The fake measurer's ink: 0.5em a character from the line's start.
+    const inkHalf = Math.max(...T.lines.map((l) => Array.from(l.t + l.e).length * 0.5 * T.size / 2)) / s;
+    const n = T.lines.length, capHalf = (0.7 * T.size + Math.round((n - 1) * T.size * 1.02)) / 2 / s;
+    const dots = A.marks.filter((m) => Math.abs(m.y - A.cy) < 1e-6 && m.x > P.x1).map((m) => (m.x - A.cx - A.r) / s);
+    assert.ok(dots.length, `${h}: no dot beside the plate in a wide frame`);
+    const side = Math.min(...dots) - inkHalf, down = 200 - 48 - 17 - capHalf;
+    assert.ok(side >= down - 1, `${h}: side air ${side.toFixed(1)}u is less than the air above and below, ${down.toFixed(1)}u`);
   }
 });
 

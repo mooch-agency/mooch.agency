@@ -39,6 +39,7 @@ const ALL_SIZES = {
   ultrawide: [2560, 1080], odd: [1201, 631], 'three-to-one': [3000, 1000],
 };
 const PRESETS = ['linkedin', 'substack', 'x', 'square', 'instagram'];
+const LANDSCAPE = ['linkedin', 'substack', 'x'];
 const SIZES = FULL ? ALL_SIZES : Object.fromEntries(PRESETS.map((k) => [k, ALL_SIZES[k]]));
 
 const FOURTEEN = 'The quiet case for deciding slowly and shipping fast when everyone else is rushing';
@@ -141,11 +142,13 @@ function kit() {
     out.cut = cut;
     out.orphan = T.lines.length > 1 && T.lines[T.lines.length - 1].words < 2;
 
-    // Overlay: text off vs on, identical outside every plate (1px of AA allowed at the edge).
+    // Overlay: text off vs on, identical outside every plate. 2px are left
+    // at a plate's edge: its antialiasing (ground over ground) can round a
+    // pixel just past a fractional edge by one level.
     const zones = [T.plate].concat(T.chips);
     let outside = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      if (zones.some((z) => inside(x, y, z, 1))) continue;
+      if (zones.some((z) => inside(x, y, z, 2))) continue;
       const i = (y * W + x) * 4;
       if (art.d[i] !== full.d[i] || art.d[i + 1] !== full.d[i + 1] || art.d[i + 2] !== full.d[i + 2]) outside++;
     }
@@ -366,18 +369,23 @@ test.describe('unblocked v2 matrix', () => {
         expect.soft(Math.abs(r.centre.dy), where(r) + ' centre down').toBeLessThanOrEqual(DOWN.centre);
         expect.soft(r.textOutsidePlates, where(r) + ' text off vs on').toBe(0);
         expect.soft(r.chipTextOut, where(r) + ' chip words inside the frame').toBe(0);
-        // On the presets a dot is always visible either side, above and
-        // below (the 4:5 reference guarantees it), so a gap that cannot be
-        // measured there is a failure, not a skip.
-        if (PRESETS.includes(name)) {
-          expect.soft(r.gapX, where(r) + ' no dot to measure to, across').not.toBeNull();
-          expect.soft(r.gapY, where(r) + ' no dot to measure to, down').not.toBeNull();
+        // Above and below, a dot is always visible on the presets, so a gap
+        // that cannot be measured there is a failure, not a skip. Across, on
+        // the landscape presets: on Square and Instagram a wide headline's
+        // plate may cover the middle row, which is what gives it its air.
+        if (PRESETS.includes(name)) expect.soft(r.gapY, where(r) + ' no dot to measure to, down').not.toBeNull();
+        if (LANDSCAPE.includes(name)) expect.soft(r.gapX, where(r) + ' no dot to measure to, across').not.toBeNull();
+        // The words breathe: the dots beside them are no nearer than the
+        // dots above and below (2px for antialiasing on both measurements).
+        if (r.gapX && r.gapY) {
+          expect.soft(Math.min(r.gapX.left, r.gapX.right), where(r) + ` side air ${JSON.stringify(r.gapX)} below the air down ${JSON.stringify(r.gapY)}`)
+            .toBeGreaterThanOrEqual(Math.max(r.gapY.above, r.gapY.below) - 2);
         }
         if (r.gapX) expect.soft(Math.abs(r.gapX.left - r.gapX.right), where(r) + ` gap across ${JSON.stringify(r.gapX)}`).toBeLessThanOrEqual(1);
         if (r.gapY) expect.soft(Math.abs(r.gapY.above - r.gapY.below), where(r) + ` gap down ${JSON.stringify(r.gapY)}`).toBeLessThanOrEqual(DOWN.gap);
       }
       if (PRESETS.includes(name)) {
-        expect(rows.filter((r) => r.gapX).length, `${name}: cases measurable across`).toBe(MATRIX_HEADLINES.length);
+        if (LANDSCAPE.includes(name)) expect(rows.filter((r) => r.gapX).length, `${name}: cases measurable across`).toBe(MATRIX_HEADLINES.length);
         expect(rows.filter((r) => r.gapY).length, `${name}: cases measurable down`).toBe(MATRIX_HEADLINES.length);
       }
       const worst = (f) => Math.max(0, ...rows.map(f).filter((v) => v != null));
