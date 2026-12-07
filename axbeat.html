@@ -910,7 +910,12 @@ var CHECK_NAME = {
   mcpServerCard: "Tool card", a2aAgentCard: "Agent card", agentSkills: "Skills index",
   apiCatalog: "API catalogue", authMd: "Sign-in guide", oauthDiscovery: "Sign-in metadata",
   oauthProtectedResource: "Protected resource metadata", webMcp: "Tools built into the page",
-  ard: "Capability manifest"
+  ard: "Capability manifest",
+  /* Added with the 2 Nov 2026 scan, Cloudflare's 17th scored check, but
+     unlabelled until 7 Dec, so opened rows showed the raw key. Named as
+     Cloudflare's own messages name it ("Personal Agent Protocol manifest not
+     found", "Personal Agent Protocol discovery is valid"). */
+  personalAgentProtocol: "Personal Agent Protocol"
 };
 var LEVEL_NAME = ["Not Ready","Basic Web Presence","Bot-Aware","Agent-Readable","Agent-Integrated","Agent-Native"];
 /* Checks Cloudflare runs but never scores. Derived, not asserted: the count in
