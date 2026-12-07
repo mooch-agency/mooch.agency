@@ -882,10 +882,19 @@
      published: its licence reserves the name "Plex", so we do not re-encode
      it ourselves. vercel.json serves fonts/ with a one-year immutable
      cache, so to change a font, give the file a new name. */
+  // fonts/ beside this script, wherever it is served from: /fonts/ on the
+  // site, and the artifact's own fonts/ folder in Tahi's playground copy.
+  var FONT_DIR = (function () {
+    try {
+      var src = typeof document !== 'undefined' && document.currentScript && document.currentScript.src;
+      if (src) return new URL('fonts/', src).href;
+    } catch (e) {}
+    return '/fonts/';
+  })();
   var FONT_FILES = [
-    { family: 'Unblocked Serif', style: 'normal', url: '/fonts/InstrumentSerif-Regular.woff2' },
-    { family: 'Unblocked Serif', style: 'italic', url: '/fonts/InstrumentSerif-Italic.woff2' },
-    { family: 'Unblocked Mono', style: 'normal', url: '/fonts/IBMPlexMono-Regular.ttf' }
+    { family: 'Unblocked Serif', style: 'normal', url: FONT_DIR + 'InstrumentSerif-Regular.woff2' },
+    { family: 'Unblocked Serif', style: 'italic', url: FONT_DIR + 'InstrumentSerif-Italic.woff2' },
+    { family: 'Unblocked Mono', style: 'normal', url: FONT_DIR + 'IBMPlexMono-Regular.ttf' }
   ];
   var fontsLoading = null;
   // Registers the three faces once and resolves when they are ready. If
