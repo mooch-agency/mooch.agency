@@ -17,7 +17,7 @@ const M = {
   capHeight: (f, size) => 0.7 * size,
 };
 
-const SIZES = [[1920, 1080], [1456, 1048], [2000, 800], [1080, 1080], [1080, 1350], [320, 320], [4000, 320], [320, 4000], [1201, 631]];
+const SIZES = [[1920, 1080], [1456, 816], [2000, 800], [1080, 1080], [1080, 1350], [320, 320], [4000, 320], [320, 4000], [1201, 631]];
 const HEADLINES = ['mooch', 'Decide slow.', 'Last week in AI #020', 'How we accidentally became generative artists', '2026', 'Café déjà vu'];
 
 test('the seed: whitespace collapsed, a closing full stop dropped, letters only', () => {

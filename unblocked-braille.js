@@ -146,7 +146,7 @@
   /* ── Sizes ── */
   var PRESETS = [
     { key: 'linkedin', name: 'LinkedIn', w: 1920, h: 1080 },
-    { key: 'substack', name: 'Substack', w: 1456, h: 1048 },
+    { key: 'substack', name: 'Substack', w: 1456, h: 816 },
     { key: 'x', name: 'X Articles', w: 2000, h: 800 },
     { key: 'square', name: 'Square', w: 1080, h: 1080 },
     { key: 'instagram', name: 'Instagram post', w: 1080, h: 1350 }

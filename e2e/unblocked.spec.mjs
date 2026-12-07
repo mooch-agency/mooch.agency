@@ -34,7 +34,7 @@ const FULL = !!process.env.UNBLOCKED_MATRIX;
 const V1_BASE = '9d12f356eef66acbb6f43b6a7f32f4516cecbba9';
 
 const ALL_SIZES = {
-  linkedin: [1920, 1080], substack: [1456, 1048], x: [2000, 800], square: [1080, 1080], instagram: [1080, 1350],
+  linkedin: [1920, 1080], substack: [1456, 816], x: [2000, 800], square: [1080, 1080], instagram: [1080, 1350],
   'tiny-square': [320, 320], 'wide-strip': [4000, 320], 'tall-strip': [320, 4000], story: [1080, 1920],
   ultrawide: [2560, 1080], odd: [1201, 631], 'three-to-one': [3000, 1000],
 };
@@ -413,7 +413,7 @@ test.describe('unblocked v2 matrix', () => {
     await page.evaluate(kit);
     for (const ground of GROUNDS) {
       for (const label of LABELS) {
-        const r = await page.evaluate((x) => window.__ub.analyse(x), { headline: 'Decide slow', label, W: 1456, H: 1048, ground, text: true });
+        const r = await page.evaluate((x) => window.__ub.analyse(x), { headline: 'Decide slow', label, W: 1456, H: 816, ground, text: true });
         expect.soft(r.cut, `${ground} "${label}" cut`).toBe(0);
         expect.soft(r.contrast, `${ground} "${label}" contrast`).toBeGreaterThanOrEqual(4.5);
         expect.soft(r.textOutsidePlates, `${ground} "${label}" text off vs on`).toBe(0);
