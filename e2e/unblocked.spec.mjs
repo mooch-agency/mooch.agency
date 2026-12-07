@@ -39,7 +39,7 @@ const ALL_SIZES = {
   ultrawide: [2560, 1080], odd: [1201, 631], 'three-to-one': [3000, 1000],
 };
 const PRESETS = ['linkedin', 'substack', 'x', 'square', 'instagram'];
-const BESIDE = ['x'];
+const BESIDE = ['linkedin', 'substack', 'x'];
 const SIZES = FULL ? ALL_SIZES : Object.fromEntries(PRESETS.map((k) => [k, ALL_SIZES[k]]));
 
 const FOURTEEN = 'The quiet case for deciding slowly and shipping fast when everyone else is rushing';
@@ -372,12 +372,11 @@ test.describe('unblocked v2 matrix', () => {
         expect.soft(r.textOutsidePlates, where(r) + ' text off vs on').toBe(0);
         expect.soft(r.chipTextOut, where(r) + ' chip words inside the frame').toBe(0);
         // Above and below, a dot is always visible on the presets, so a gap
-        // that cannot be measured there is a failure, not a skip. Across,
-        // only on X Articles: on a preset the shape of its family reference
-        // (Instagram for 4:5; LinkedIn and Substack for 16:9) a wide
-        // headline's plate may cover the middle row, which is what gives it
-        // its air. X is 1.4 times as wide as its reference, so the dots
-        // beside the words show there for every headline in the matrix.
+        // that cannot be measured there is a failure, not a skip. Across, on
+        // the landscape presets: their family keeps a whole dot column of
+        // the middle row visible either side (Tahi, 7 Dec: "keep the dots").
+        // On Square and Instagram a wide headline's plate may cover the
+        // middle row, which is what gives it its air.
         if (PRESETS.includes(name)) expect.soft(r.gapY, where(r) + ' no dot to measure to, down').not.toBeNull();
         if (BESIDE.includes(name)) expect.soft(r.gapX, where(r) + ' no dot to measure to, across').not.toBeNull();
         // The words breathe: the dots beside them are no nearer than the

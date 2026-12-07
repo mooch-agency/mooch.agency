@@ -524,6 +524,10 @@
          column inside the 4:5 frame, which capped it at the innermost
          gutter: "Last Week in AI #021" got 107px on LinkedIn, two lines,
          19u from the dots beside it against 89u above and below.)
+       - on landscape frames the plate leaves at least one whole dot column
+         of the middle track visible either side, inside the reference frame
+         (Tahi, 7 Dec: "keep the dots"), and the words shrink, then wrap,
+         to keep both that and their air;
        - the plate stays inside the middle track (off the top and bottom
          ones) unless the lines cannot otherwise reach the floor;
        - the size is the largest that allows, up to 104u: one line shrinks to
@@ -541,7 +545,7 @@
     var aspect = W / H, family = aspect >= LANDSCAPE_FROM - 1e-9 ? LANDSCAPE_ASPECT : REF_ASPECT;
     var refAspect = Math.min(family, aspect);
     return { family: family === LANDSCAPE_ASPECT ? 'landscape' : 'upright', aspect: refAspect, refW: refAspect * UNIT_H,
-      ownWidth: aspect < family - 1e-9, tall: aspect < REF_ASPECT - 1e-9 };
+      ownWidth: aspect < family - 1e-9, tall: aspect < REF_ASPECT - 1e-9, keepCell: family === LANDSCAPE_ASPECT };
   }
 
   function designText(seed, headline, ref, M) {
@@ -559,6 +563,19 @@
     // The band the plate keeps to, and the edge of the outer tracks' nearest
     // dots, both measured from the centre.
     var OUTER = TRACK_GAP - DOT_PITCH - DOT_R, HH = OUTER - AIR;
+    // Landscape banners keep their dots (Tahi, 7 Dec): at least one whole
+    // dot column of the middle track stays visible either side of the
+    // plate, inside the reference frame. The plate covers whole cells, so
+    // it stops at the inner edge of the outermost middle cell whose inner
+    // column sits wholly inside the frame (its outer column may run off the
+    // edge, as at 4:5).
+    var keep = Infinity;
+    if (ref.keepCell) {
+      middle.forEach(function (b) {
+        var innerColumnOut = b[0] + AIR + 0.01 + 2 * R.r;
+        if (b[0] > 0 && innerColumnOut <= refW / 2) keep = keep === Infinity ? b[0] : Math.max(keep, b[0]);
+      });
+    }
     function box(p) { return { x0: R.cx - p.hw, x1: R.cx + p.hw, y0: R.cy - p.hh, y1: R.cy + p.hh, r: 0 }; }
     var tall = false;
 
@@ -600,8 +617,9 @@
         var air = tall ? PAD_X * z : Math.max(PAD_X * z, OUTER - sh.capHalf * k), cover = 0;
         middle.forEach(function (b) { if (b[0] + AIR + 0.01 < ink + air) cover = Math.max(cover, b[1]); });
         var floor = { hw: Math.max(ink + PAD_X_MIN * z, cover), hh: hh.floor };
-        var want = { hw: Math.max(floor.hw, ink + PAD_X * z), hh: hh.want };
-        var p = settleSymmetric(cells, want, floor, { hw: Infinity, hh: tall ? Infinity : HH });
+        if (floor.hw > keep) return null;
+        var want = { hw: Math.min(keep, Math.max(floor.hw, ink + PAD_X * z)), hh: hh.want };
+        var p = settleSymmetric(cells, want, floor, { hw: keep, hh: tall ? Infinity : HH });
         return p && !cutMarks(box(p), R).length ? p : null;
       }
       function largest(sh, hi, lo) {
@@ -609,7 +627,7 @@
         return null;
       }
       function ceiling(sh) {
-        return Math.min(HEAD_MAX, refW / 2 / (sh.half / 100 + PAD_X_MIN), tall ? Infinity : HH / (sh.halfH / 100 + PAD_Y_MIN));
+        return Math.min(HEAD_MAX, Math.min(refW / 2, keep) / (sh.half / 100 + PAD_X_MIN), tall ? Infinity : HH / (sh.halfH / 100 + PAD_Y_MIN));
       }
       var shapes = [], n, r;
       for (n = 1; n <= HEAD_LINES_MAX; n++) shapes[n] = shape(n);

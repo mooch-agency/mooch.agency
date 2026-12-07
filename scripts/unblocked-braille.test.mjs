@@ -134,6 +134,17 @@ test('one design per family: every preset sets the headline exactly as its famil
   assert.deepEqual(PRESETS.map(([W, H]) => B.reference(W, H).family), ['landscape', 'landscape', 'landscape', 'upright', 'upright']);
 });
 
+test('landscape frames keep a whole dot column of the middle row either side of the plate', () => {
+  for (const h of TEXTS) {
+    for (const [W, H] of PRESETS.filter(([w, hh]) => B.reference(w, hh).family === 'landscape')) {
+      const L = lay(h, W, H), A = L.art, P = L.text.plate;
+      // A middle-row dot beside the plate, wholly inside the frame, on each side.
+      const whole = (side) => A.marks.some((m) => Math.abs(m.y - A.cy) < 1e-6 && (side > 0 ? m.x - A.r >= P.x1 : m.x + A.r <= P.x0) && m.x - A.r >= 0 && m.x + A.r <= W);
+      assert.ok(whole(1) && whole(-1), `${h} ${W}x${H}: no whole dot column beside the plate`);
+    }
+  }
+});
+
 test('the families meet at 5:4: just under it is set on 4:5, at or over it on its own width up to 16:9', () => {
   assert.equal(B.reference(1349, 1080).family, 'upright');
   assert.equal(B.reference(1349, 1080).refW, 432);
@@ -151,8 +162,9 @@ test('the words breathe: side air at least the air above and below, whole cells,
     const L = lay(h, 4000, 540), A = L.art, T = L.text, P = T.plate, s = L.s;
     assert.equal(splitCells(L, P), 0, `${h}: plate splits a cell`);
     assert.ok((P.y1 - A.cy) / s <= 200 - 48 - 17 + 1e-6, `${h}: plate reaches the outer tracks`);
-    // The fake measurer's ink: 0.5em a character from the line's start.
-    const inkHalf = Math.max(...T.lines.map((l) => Array.from(l.t + l.e).length * 0.5 * T.size / 2)) / s;
+    // The fake measurer's ink: 0.5em a character from the line's start, the
+    // roman part closed up by its -0.02em letter-spacing.
+    const inkHalf = Math.max(...T.lines.map((l) => (Array.from(l.t).length * 0.48 + Array.from(l.e).length * 0.5) * T.size / 2)) / s;
     const n = T.lines.length, capHalf = (0.7 * T.size + Math.round((n - 1) * T.size * 1.02)) / 2 / s;
     const dots = A.marks.filter((m) => Math.abs(m.y - A.cy) < 1e-6 && m.x > P.x1).map((m) => (m.x - A.cx - A.r) / s);
     assert.ok(dots.length, `${h}: no dot beside the plate in a wide frame`);
