@@ -59,10 +59,16 @@ const NOTION_VERSION = '2026-03-11';
 // This is baked in at build time from the same source /api/copy-count.js
 // reads at runtime, so the two agree from the moment a page ships: no more
 // jump from one number to a bigger one as the runtime fetch lands.
+//
+// 9 Dec 2026: /prompts/deslop, /soundlikeme and /which-artifact lost their
+// counters along with their copy buttons (the prompts moved to Substack
+// behind a free sign-up), so only Say Less is baked now. Their Notion pages
+// and the slugs in api/copy-count.js are kept, untouched, until Tahi decides
+// what the counter becomes. Their ids, to restore a row:
+//   deslop         3cb804529ed08134986cdeb19a30f57a
+//   soundlikeme    3cb804529ed0815fa148cea34d1880ea
+//   which-artifact 428804529ed081629134e1f38d8d501b
 const PAGES = [
-  { file: 'prompts/deslop.html', pageId: '3cb804529ed08134986cdeb19a30f57a' },
-  { file: 'prompts/soundlikeme.html', pageId: '3cb804529ed0815fa148cea34d1880ea' },
-  { file: 'prompts/which-artifact.html', pageId: '428804529ed081629134e1f38d8d501b' },
   { file: 'say-less.html', pageId: '3cb804529ed081e2832ae8ac3dd6bcb9' },
 ];
 

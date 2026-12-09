@@ -129,8 +129,13 @@ From that date it reports as `/paulgraham`.
 
 ### The copy counter
 
-Prompt pages show how many times the prompt has actually been copied, next to
-the copy button (`.copy-cluster` / `.copy-count` in `ui.css`). The number is
+/say-less shows how many times its install prompt has actually been copied,
+next to the copy button (`.copy-count` in `ui.css`). The three prompt pages
+(/prompts/deslop, /soundlikeme, /which-artifact) showed one too until 9 Dec
+2026, when each prompt moved to a Substack post behind a free sign-up and the
+page's copy box became a "Get the prompt" link (event `prompt_get_click`, data
+`page`). Their Notion counts and the slugs in `api/copy-count.js` are kept
+until Tahi decides what the counter becomes. The number is
 baked into the HTML by `pnpm counts:build`, which reads it from Notion: the
 same Count property `api/copy-count.js` increments and serves at runtime. It
 used to read the `prompt_copy` analytics event, but analytics misses anyone

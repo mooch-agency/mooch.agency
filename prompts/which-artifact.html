@@ -308,7 +308,12 @@
     word-wrap: break-word;
     overflow-x: auto;
   }
-  .prompt-box-foot { padding: 4px 20px 18px; }
+  /* Section 04's "Get the prompt" link. Since 9 Dec 2026 the prompt lives in
+     a Substack post behind a free sign-up, so the page links there instead of
+     printing it. The shared .pill, with .case-body's link underline put back
+     to the pill's own border. */
+  .get-prompt { margin: 24px 0 40px; }
+  .case-body .get-prompt .pill { border-bottom: 1px solid var(--black); }
 
   /* Sample output: one row per suggested artifact, number, what and why,
      then the effort on the right. The last row is the "leave as is" case,
@@ -598,52 +603,8 @@
     </div>
 
     <h2 id="prompt"><span class="num">&sect; 04</span>The prompt</h2>
-    <p>Free to copy and edit. Paste it into Claude, ChatGPT or Gemini.</p>
-    <div class="prompt-box">
-      <div class="prompt-box-head">
-        <span>Prompt &middot; v1.0</span>
-        <span class="copy-cluster">
-          <span class="copy-count" data-copy-count="0" data-copy-slug="which-artifact">Copied 0 times</span>
-          <button class="copy-btn" type="button" data-copy-target="prompt-text" data-copy-event="prompt_copy" data-copy-event-title data-copy-slug="which-artifact">Copy</button>
-        </span>
-      </div>
-      <div class="disclosure" id="promptDisclosure" style="--disclosure-bg: var(--surface); --disclosure-max: min(46vh, 400px);">
-      <pre id="prompt-text">You help me decide which Claude artifacts to build so my team does better work. An artifact is something Claude makes in one chat and keeps: a page I can share by link, a board, a dashboard or a small app my team can install on their desktops.
-
-Work in three steps. Do not skip or combine them.
-
-### Step 1: Ask
-Ask me these four questions in one message, then wait:
-1. What does your team make or hand over every week? Think proposals, reports, client updates, handovers.
-2. Which jobs does your team repeat, and where do they live now: documents, spreadsheets, email or a tool?
-3. Where does work get stuck, lost or misread?
-4. Who would use what we build: your team, your clients or both?
-
-### Step 2: Shortlist
-Rank up to five artifacts worth building. For each, give:
-- Build: the artifact, in one line
-- For: who uses it
-- Better because: what improves, in plain words
-- Effort: an afternoon, a day or a week
-- Type: a page to share, a board, a dashboard or an app to install
-Put the biggest improvement for the least effort first. If something already works well as a normal document, say so in one line under the list instead of ranking it.
-
-Then ask: "Which one shall we build first?"
-
-### Step 3: Build
-When I pick one, build it as an artifact, kept to what we need. If it has to remember things, give it storage. Then tell me how to share it by link, or how to install it as an app from the artifact&#39;s title menu if we&#39;ll use it every day.
-If you can&#39;t build artifacts here, write a short build brief I can paste into Claude instead.
-
-### Rules
-- Plain English. Explain any technical word the first time you use it.
-- Use my team&#39;s examples, not generic ones.
-- Don&#39;t promise savings. If you estimate time saved, say it&#39;s an estimate.
-- If the team will share it, say that its AI and connector parts only work for colleagues on a Team or Enterprise plan, and that anyone who opens a shared artifact can see what it stores. Keep client data out of artifacts shared by link.</pre>
-      </div>
-      <div class="prompt-box-foot">
-        <button class="disclosure-toggle" type="button" hidden aria-expanded="false" aria-controls="promptDisclosure">See the full prompt</button>
-      </div>
-    </div>
+    <p>Free for Last Week in AI subscribers.</p>
+    <p class="get-prompt"><a class="pill" href="https://moochagency.substack.com/p/which-artifact-find-the-claude-artifacts" target="_blank" rel="noopener" aria-label="Get the prompt on Substack (opens in a new tab)" data-prompt-get="which-artifact">Get the prompt <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
 
     <h3 id="skill">Using Claude? Add it as a skill</h3>
     <p>Install it once, then type /which-artifact in any chat. No pasting, and it&#39;s there whenever you want the next idea.</p>
@@ -660,7 +621,7 @@ If you can&#39;t build artifacts here, write a short build brief I can paste int
         <li><strong>Test it.</strong> Start a new chat and type /which-artifact. Claude should ask its first question.</li>
       </ol>
     </div>
-    <p class="note"><strong>Upload not working?</strong> Upload the zip as downloaded, without unzipping it first, and check Code execution and file creation is on. Works on every plan, including Free. Still stuck? Use the prompt above instead. It does the same job.</p>
+    <p class="note"><strong>Upload not working?</strong> Upload the zip as downloaded, without unzipping it first, and check Code execution and file creation is on. Works on every plan, including Free. Still stuck? Get the prompt above instead. It does the same job.</p>
 
     <h3>Using Claude Code?</h3>
     <p>Install /which-artifact once and it auto-updates. No copying each time.</p>
@@ -726,11 +687,24 @@ If you can&#39;t build artifacts here, write a short build brief I can paste int
 </script>
 <script defer src="/analytics.js"></script>
 
-<!-- Copy buttons, the live copy counter and the prompt disclosure: shared
-     behaviour from /state.js, configured by the data-copy-* attributes on the
-     buttons above. Events and the counter POST fire only after the clipboard
-     write succeeds. -->
+<!-- Copy buttons: shared behaviour from /state.js, configured by the
+     data-copy-* attributes on the buttons above. The event fires only after
+     the clipboard write succeeds. -->
 <script src="/state.js"></script>
+
+<!-- "Get the prompt": the prompt lives on Substack behind a free sign-up
+     (since 9 Dec 2026), so this click is the page's conversion. Its own
+     event, prompt_get_click, carrying the page it came from. The link opens
+     a new tab, so the event never races a navigation away from this page. -->
+<script>
+  document.querySelectorAll("[data-prompt-get]").forEach(function (a) {
+    a.addEventListener("click", function () {
+      try {
+        if (window.va) window.va("event", { name: "prompt_get_click", data: { page: a.getAttribute("data-prompt-get") } });
+      } catch (e) { /* a blocked script never throws into the page */ }
+    });
+  });
+</script>
 
 <!-- Skill download: its own event, separate from prompt_copy and
      install_copy, so "took the prompt" and "took the skill" never blend. -->
