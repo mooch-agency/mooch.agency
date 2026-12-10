@@ -362,8 +362,9 @@ test.describe('copy counter', () => {
 
 // --- "Get the prompt" on the prompt pages ------------------------------------
 // Since 9 Dec 2026 each prompt lives in a Substack post behind a free sign-up.
-// The page links there, prints none of the prompt, and counts the click as
-// prompt_get_click with the page's name. The off-site tab is aborted by the
+// The page links there (top bar and the section 04 band; the hero button
+// jumps down to the band), prints none of the prompt, and counts the click as
+// prompt_get_click with the page's name and where the click came from. The off-site tab is aborted by the
 // beforeEach route, so nothing here reaches Substack.
 
 test.describe('get the prompt', () => {
@@ -385,14 +386,26 @@ test.describe('get the prompt', () => {
       await expect(get).toHaveText(/Get the prompt/);
       await expect(get).toHaveAttribute('href', post);
       await expect(get).toHaveAttribute('target', '_blank');
-      await expect(page.locator('#prompt + p')).toHaveText('Free for Last Week in AI subscribers.');
+      await expect(page.locator('#prompt + p')).toHaveText('Free when you subscribe to our newsletter.');
       await expect(page.locator('#prompt-text')).toHaveCount(0);
       expect(await page.locator('main').textContent()).not.toContain(opening);
 
+      // The hero button jumps down to section 04; it opens nothing.
+      await expect(page.locator('.hero-get a')).toHaveAttribute('href', '#prompt');
+      // The top bar's button goes straight to the post, like section 04's.
+      const top = page.locator('.topbar .topbar-get');
+      await expect(top).toHaveAttribute('href', post);
+      await expect(top).toHaveAttribute('target', '_blank');
+
       const [tab] = await Promise.all([context.waitForEvent('page'), get.click()]);
       await tab.close();
+      const [tab2] = await Promise.all([context.waitForEvent('page'), top.click()]);
+      await tab2.close();
       const events = await page.evaluate(() => window.__events.filter((e) => e[0] === 'event').map((e) => e[1]));
-      expect(events).toEqual([{ name: 'prompt_get_click', data: { page: slug } }]);
+      expect(events).toEqual([
+        { name: 'prompt_get_click', data: { page: slug, from: 'section' } },
+        { name: 'prompt_get_click', data: { page: slug, from: 'topbar' } },
+      ]);
     });
   }
 });

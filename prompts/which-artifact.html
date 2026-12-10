@@ -102,25 +102,6 @@
     text-wrap: pretty;
   }
 
-  /* Hero shortcut for return visitors who just want the deliverable,
-     now that the prompt sits last on the page. */
-  .jump-link {
-    display: inline-block;
-    font-family: var(--mono);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
-    color: var(--ink);
-    min-height: 44px;
-    margin-bottom: clamp(24px, 4vw, 40px);
-    text-decoration: underline;
-    text-decoration-color: var(--hairline-focus);
-    text-underline-offset: 5px;
-    transition: text-decoration-color var(--t-deliver) var(--ease-deliver);
-  }
-  .jump-link:hover { text-decoration-color: var(--ink); }
-  .jump-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
-
   .case-meta {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -411,50 +392,6 @@
     .shortlist .effort { grid-column: 2; }
   }
 
-  /* Skill download: the same card as the prompt box, with a filled chip for
-     the one primary action and the five install steps inside it. */
-  /* Uses the shared .pill; only sized down to sit in the box head. */
-  .prompt-box-head .pill {
-    min-height: 36px;
-    padding: 8px 16px;
-    font-family: var(--mono);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-  }
-  .case-body .prompt-box-head .pill { border-bottom: 1px solid var(--black); }
-  .prompt-box-head .file { white-space: nowrap; }
-  .skill-steps {
-    list-style: none;
-    counter-reset: skill;
-    margin: 0;
-    padding: 4px 20px 8px;
-    font-size: 16px;
-    line-height: 1.55;
-  }
-  .case-body .skill-steps { padding-left: 20px; margin: 0; }
-  .skill-steps li {
-    counter-increment: skill;
-    position: relative;
-    padding: 12px 0 12px 40px;
-    margin: 0;
-    border-bottom: 1px solid var(--hairline);
-    text-wrap: pretty;
-  }
-  .skill-steps li:last-child { border-bottom: none; }
-  .skill-steps li::before {
-    content: "0" counter(skill);
-    position: absolute;
-    left: 0;
-    top: 15px;
-    font-family: var(--mono);
-    font-size: 12px;
-    letter-spacing: 0.14em;
-    color: var(--muted-small);
-  }
-  .skill-steps strong { font-weight: 600; color: var(--black); }
-  .case-body p.note { font-size: 15px; line-height: 1.55; color: var(--muted); }
-  .case-body p.note strong { color: var(--ink); }
 
   .case-next {
     padding: var(--rhythm) var(--pad-x);
@@ -741,16 +678,5 @@
   });
 </script>
 
-<!-- Skill download: its own event, separate from prompt_copy and
-     install_copy, so "took the prompt" and "took the skill" never blend. -->
-<script>
-  document.querySelectorAll("[data-download-event]").forEach(function (a) {
-    a.addEventListener("click", function () {
-      try {
-        if (window.va) window.va("event", { name: a.getAttribute("data-download-event"), data: { prompt: document.title } });
-      } catch (e) { /* a blocked script never throws into the page */ }
-    });
-  });
-</script>
 </body>
 </html>

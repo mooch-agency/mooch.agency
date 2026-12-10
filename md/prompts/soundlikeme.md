@@ -8,7 +8,7 @@ Prompt
 
 Make AI write in your voice.
 
-[Skip to the prompt](#prompt)
+[Get the prompt](#prompt) Free when you subscribe to our newsletter
 
 Use case Voice matching
 
@@ -51,9 +51,9 @@ After (/soundlikeme)
 
 Good quarter, and I did not expect to write that. We beat the number. The enterprise pipeline doubled, the API shipped two weeks early, and Jamie resurrected the Acme deal after the rest of us had written its obituary. Full breakdown below, warts and all.
 
-## § 04 The prompt
+## § 04 Get the prompt
 
-Free for Last Week in AI subscribers.
+Free when you subscribe to our newsletter.
 
 [Get the prompt](https://moochagency.substack.com/p/soundlikeme-make-ai-write-in-your)
 

@@ -8,7 +8,7 @@ Prompt
 
 Remove the red flags of AI writing.
 
-[Skip to the prompt](#prompt)
+[Get the prompt](#prompt) Free when you subscribe to our newsletter
 
 Use case AI writing cleanup
 
@@ -54,9 +54,9 @@ Remote work has changed how companies operate, and most of them are getting it w
 
 The data backs this up. Async communication is what makes remote teams work, because it cuts friction and protects focus.
 
-## § 04 The prompt
+## § 04 Get the prompt
 
-Free for Last Week in AI subscribers.
+Free when you subscribe to our newsletter.
 
 [Get the prompt](https://moochagency.substack.com/p/deslop-remove-the-red-flags-of-ai)
 
