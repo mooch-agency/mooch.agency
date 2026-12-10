@@ -8,7 +8,7 @@ Skill + prompt
 
 Find the Claude artifacts that are worth building for your team.
 
-[Skip to the prompt](#prompt)
+[Get the prompt](https://moochagency.substack.com/p/which-artifact-find-the-claude-artifacts) Free with Last Week in AI
 
 Use case Deciding what your team builds
 
@@ -49,25 +49,11 @@ Sample output
 3. **Friday retro → a shared board** For the team. Sticky notes, votes and a button that asks Claude to group them by theme. A day
 4. **Leave as is: meeting notes** A normal document already does this well. Not everything needs to be an artifact. Skip
 
-## § 04 The prompt
+## § 04 Get the prompt
 
-Free for Last Week in AI subscribers.
+Free. Subscribe to Last Week in AI and it's yours.
 
 [Get the prompt](https://moochagency.substack.com/p/which-artifact-find-the-claude-artifacts)
-
-### Using Claude? Add it as a skill
-
-Install it once, then type /which-artifact in any chat. No pasting, and it's there whenever you want the next idea.
-
-Skill · which-artifact.zip [Download](https://mooch.agency/.well-known/agent-skills/which-artifact.zip)
-
-1. **Download the file.** Keep it zipped.
-2. **Turn on file creation.** In Claude, open Settings, then Capabilities, and switch on Code execution and file creation.
-3. **Upload it.** Customize, then Skills, then +, then Create skill, then Upload a skill. Choose the zip.
-4. **Switch it on.** Make sure its toggle is on in the Skills list.
-5. **Test it.** Start a new chat and type /which-artifact. Claude should ask its first question.
-
-**Upload not working?** Upload the zip as downloaded, without unzipping it first, and check Code execution and file creation is on. Works on every plan, including Free. Still stuck? Get the prompt above instead. It does the same job.
 
 ### Using Claude Code?
 
