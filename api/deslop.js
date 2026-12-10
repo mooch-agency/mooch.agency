@@ -1,7 +1,7 @@
 // Vercel serverless function: /deslop as a paid endpoint for agents, over
 // x402 (HTTP 402 Payment Required). POST { text }, pay ~$0.10 in USDC, get
-// back { cleaned, changelog } — the same prompt the free page publishes, so
-// the page stays the single source of truth (see loadSystemPrompt below).
+// back { cleaned, changelog }, run on the same prompt the /deslop Substack
+// post gives subscribers (see loadSystemPrompt below).
 //
 // Flow (x402 v1, same wire contract as Coinbase's x402-express middleware):
 //   1. No X-PAYMENT header  -> 402 JSON { x402Version, accepts: [...] }
@@ -159,18 +159,18 @@ function parseBody(req) {
   return {};
 }
 
-// The published prompt on /prompts/deslop is canonical. Read it out of the
-// page rather than duplicating it here, so a prompt edit ships to both the
-// page and the API in one change. (vercel.json includeFiles bundles the page.)
+// The prompt lives in api/deslop-prompt.md, bundled by vercel.json
+// includeFiles. Until 9 Dec 2026 it was read out of the <pre id="prompt-text">
+// block on /prompts/deslop, but that page now sends readers to the Substack
+// post that holds the prompt behind a free sign-up, so the text moved here
+// byte for byte. A prompt edit now means updating this file, the Substack
+// post and the vendored skill (.well-known/agent-skills/deslop) together.
+// The file has no trailing newline on purpose: it is the exact string the
+// model receives.
 let systemPrompt = null;
 function loadSystemPrompt() {
   if (systemPrompt) return systemPrompt;
-  const page = fs.readFileSync(path.join(process.cwd(), "prompts", "deslop.html"), "utf8");
-  const m = page.match(/<pre id="prompt-text">([\s\S]*?)<\/pre>/);
-  if (!m) throw new Error("prompt-text block not found in prompts/deslop.html");
-  systemPrompt = m[1]
-    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  systemPrompt = fs.readFileSync(path.join(process.cwd(), "api", "deslop-prompt.md"), "utf8");
   return systemPrompt;
 }
 
@@ -400,3 +400,5 @@ const handler = async (req, res) => {
 
 module.exports = handler;
 module.exports.deps = deps;
+// Exposed so scripts/api-deslop.test.mjs can check the bundled prompt loads.
+module.exports.loadSystemPrompt = loadSystemPrompt;

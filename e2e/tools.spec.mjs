@@ -13,6 +13,9 @@
 // tests to share with yet) and can drift. Every happy path asserts its route
 // was hit, so a page that silently stopped calling the API cannot pass.
 
+// window: the get-the-prompt suite's addInitScript and evaluate callbacks run
+// in the page, not in Node.
+/* global window */
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -310,20 +313,23 @@ test.describe('homepage audit', () => {
   });
 });
 
-// --- the copy counter on prompt pages (state.js, api/copy-count.js) -----------
+// --- the copy counter (state.js, api/copy-count.js) ---------------------------
+// Ran on /prompts/deslop until 9 Dec 2026, when the three prompt pages swapped
+// their copy buttons for a link to Substack. /say-less is the one page that
+// still shows a counter, so the suite moved there unchanged in substance.
 
 test.describe('copy counter', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-  const count = (page) => page.locator('.copy-count[data-copy-slug="deslop"]');
-  const copyBtn = (page) => page.locator('button[data-copy-slug="deslop"]');
+  const count = (page) => page.locator('.copy-count[data-copy-slug="say-less"]');
+  const copyBtn = (page) => page.locator('.install-actions button[data-copy-slug="say-less"]');
 
   test('the live count loads, and a copy bumps it', async ({ page }) => {
     const n = REPLIES.copyCount.count;
-    const reads = await answer(page, '**/api/copy-count?slug=deslop', json({ count: n }));
+    const reads = await answer(page, '**/api/copy-count?slug=say-less', json({ count: n }));
     const writes = await answer(page, (url) => url.pathname === '/api/copy-count' && !url.search,
       (req) => (req.method() === 'POST' ? json({ count: n + 1 }) : json({}, 405)));
-    await page.goto('/prompts/deslop');
+    await page.goto('/say-less');
 
     await expect(count(page)).toHaveText(`Copied ${n} times`);
     await copyBtn(page).click();
@@ -331,25 +337,75 @@ test.describe('copy counter', () => {
     await expect(count(page)).toHaveText(`Copied ${n + 1} times`);
     expect(reads).toHaveLength(1);
     expect(writes).toHaveLength(1);
-    expect(writes[0].postDataJSON()).toEqual({ slug: 'deslop' });
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^You are a writing editor\./);
+    expect(writes[0].postDataJSON()).toEqual({ slug: 'say-less' });
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^Install the Say Less plugin/);
   });
 
   test('a counter outage keeps the baked number and copying still works', async ({ page }) => {
-    const reads = await answer(page, '**/api/copy-count?slug=deslop',
+    const reads = await answer(page, '**/api/copy-count?slug=say-less',
       json(REPLIES.copyCount.outage.body, REPLIES.copyCount.outage.status));
     const writes = await answer(page, (url) => url.pathname === '/api/copy-count' && !url.search,
       text('Slow down a moment, then try again.', 429));
-    await page.goto('/prompts/deslop');
+    await page.goto('/say-less');
     await expect.poll(() => reads.length).toBe(1);
 
-    const bakedLabel = baked('prompts/deslop.html', /data-copy-slug="deslop">(Copied [^<]+)</);
+    const bakedLabel = baked('say-less.html', /data-copy-slug="say-less">(Copied [^<]+)</);
     await expect(count(page)).toHaveText(bakedLabel);
     await copyBtn(page).click();
     await expect(copyBtn(page)).toHaveText('Copied');
     await expect.poll(() => writes.length).toBe(1);
     await expect(count(page)).toHaveText(bakedLabel);
-    // The button settles back to Copy, ready for another go.
-    await expect(copyBtn(page)).toHaveText('Copy');
+    // The button settles back to its label, ready for another go.
+    await expect(copyBtn(page)).toHaveText('Copy the prompt');
   });
+});
+
+// --- "Get the prompt" on the prompt pages ------------------------------------
+// Since 9 Dec 2026 each prompt lives in a Substack post behind a free sign-up.
+// The page links there (top bar and the section 04 band; the hero button
+// jumps down to the band), prints none of the prompt, and counts the click as
+// prompt_get_click with the page's name and where the click came from. The off-site tab is aborted by the
+// beforeEach route, so nothing here reaches Substack.
+
+test.describe('get the prompt', () => {
+  const PROMPTS = {
+    deslop: { post: 'https://moochagency.substack.com/p/deslop-remove-the-red-flags-of-ai', opening: 'You are a writing editor.' },
+    soundlikeme: { post: 'https://moochagency.substack.com/p/soundlikeme-make-ai-write-in-your', opening: 'You are a voice analyst and rewriter.' },
+    'which-artifact': { post: 'https://moochagency.substack.com/p/which-artifact-find-the-claude-artifacts', opening: 'You help me decide which Claude artifacts to build' },
+  };
+
+  for (const [slug, { post, opening }] of Object.entries(PROMPTS)) {
+    test(`/prompts/${slug} links to its Substack post and counts the click`, async ({ page, context }) => {
+      await page.addInitScript(() => {
+        window.__events = [];
+        window.va = function () { window.__events.push(Array.from(arguments)); };
+      });
+      await page.goto(`/prompts/${slug}`);
+
+      const get = page.locator('#prompt ~ .get-prompt a');
+      await expect(get).toHaveText(/Get the prompt/);
+      await expect(get).toHaveAttribute('href', post);
+      await expect(get).toHaveAttribute('target', '_blank');
+      await expect(page.locator('#prompt + p')).toHaveText('Free when you subscribe to our newsletter.');
+      await expect(page.locator('#prompt-text')).toHaveCount(0);
+      expect(await page.locator('main').textContent()).not.toContain(opening);
+
+      // The hero button jumps down to section 04; it opens nothing.
+      await expect(page.locator('.hero-get a')).toHaveAttribute('href', '#prompt');
+      // The top bar's button goes straight to the post, like section 04's.
+      const top = page.locator('.topbar .topbar-get');
+      await expect(top).toHaveAttribute('href', post);
+      await expect(top).toHaveAttribute('target', '_blank');
+
+      const [tab] = await Promise.all([context.waitForEvent('page'), get.click()]);
+      await tab.close();
+      const [tab2] = await Promise.all([context.waitForEvent('page'), top.click()]);
+      await tab2.close();
+      const events = await page.evaluate(() => window.__events.filter((e) => e[0] === 'event').map((e) => e[1]));
+      expect(events).toEqual([
+        { name: 'prompt_get_click', data: { page: slug, from: 'section' } },
+        { name: 'prompt_get_click', data: { page: slug, from: 'topbar' } },
+      ]);
+    });
+  }
 });

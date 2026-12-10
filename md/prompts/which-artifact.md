@@ -8,7 +8,7 @@ Skill + prompt
 
 Find the Claude artifacts that are worth building for your team.
 
-[Skip to the prompt](#prompt)
+[Get the prompt](#prompt) Free when you subscribe to our newsletter
 
 Use case Deciding what your team builds
 
@@ -49,59 +49,11 @@ Sample output
 3. **Friday retro → a shared board** For the team. Sticky notes, votes and a button that asks Claude to group them by theme. A day
 4. **Leave as is: meeting notes** A normal document already does this well. Not everything needs to be an artifact. Skip
 
-## § 04 The prompt
+## § 04 Get the prompt
 
-Free to copy and edit. Paste it into Claude, ChatGPT or Gemini.
+Free when you subscribe to our newsletter.
 
-Prompt · v1.0  Copied 0 times
-
-```
-You help me decide which Claude artifacts to build so my team does better work. An artifact is something Claude makes in one chat and keeps: a page I can share by link, a board, a dashboard or a small app my team can install on their desktops.
-
-Work in three steps. Do not skip or combine them.
-
-### Step 1: Ask
-Ask me these four questions in one message, then wait:
-1. What does your team make or hand over every week? Think proposals, reports, client updates, handovers.
-2. Which jobs does your team repeat, and where do they live now: documents, spreadsheets, email or a tool?
-3. Where does work get stuck, lost or misread?
-4. Who would use what we build: your team, your clients or both?
-
-### Step 2: Shortlist
-Rank up to five artifacts worth building. For each, give:
-- Build: the artifact, in one line
-- For: who uses it
-- Better because: what improves, in plain words
-- Effort: an afternoon, a day or a week
-- Type: a page to share, a board, a dashboard or an app to install
-Put the biggest improvement for the least effort first. If something already works well as a normal document, say so in one line under the list instead of ranking it.
-
-Then ask: "Which one shall we build first?"
-
-### Step 3: Build
-When I pick one, build it as an artifact, kept to what we need. If it has to remember things, give it storage. Then tell me how to share it by link, or how to install it as an app from the artifact's title menu if we'll use it every day.
-If you can't build artifacts here, write a short build brief I can paste into Claude instead.
-
-### Rules
-- Plain English. Explain any technical word the first time you use it.
-- Use my team's examples, not generic ones.
-- Don't promise savings. If you estimate time saved, say it's an estimate.
-- If the team will share it, say that its AI and connector parts only work for colleagues on a Team or Enterprise plan, and that anyone who opens a shared artifact can see what it stores. Keep client data out of artifacts shared by link.
-```
-
-### Using Claude? Add it as a skill
-
-Install it once, then type /which-artifact in any chat. No pasting, and it's there whenever you want the next idea.
-
-Skill · which-artifact.zip [Download](https://mooch.agency/.well-known/agent-skills/which-artifact.zip)
-
-1. **Download the file.** Keep it zipped.
-2. **Turn on file creation.** In Claude, open Settings, then Capabilities, and switch on Code execution and file creation.
-3. **Upload it.** Customize, then Skills, then +, then Create skill, then Upload a skill. Choose the zip.
-4. **Switch it on.** Make sure its toggle is on in the Skills list.
-5. **Test it.** Start a new chat and type /which-artifact. Claude should ask its first question.
-
-**Upload not working?** Upload the zip as downloaded, without unzipping it first, and check Code execution and file creation is on. Works on every plan, including Free. Still stuck? Use the prompt above instead. It does the same job.
+[Get the prompt](https://moochagency.substack.com/p/which-artifact-find-the-claude-artifacts)
 
 ### Using Claude Code?
 

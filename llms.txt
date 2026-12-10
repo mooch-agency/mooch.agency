@@ -38,9 +38,9 @@ Every page here is also available as Markdown: request it with `Accept: text/mar
 ## Prompts
 
 - [Say Less](https://mooch.agency/say-less): A Claude Code plugin that cuts the fluff, 71% fewer words.
-- [/soundlikeme](https://mooch.agency/prompts/soundlikeme): A prompt to make AI write in your voice.
-- [/deslop](https://mooch.agency/prompts/deslop): A prompt to remove the red flags of AI writing.
-- [/which-artifact](https://mooch.agency/prompts/which-artifact): A prompt and Claude skill to decide which Claude artifacts your team should build, then build the first one.
+- [/soundlikeme](https://mooch.agency/prompts/soundlikeme): A prompt to make AI write in your voice. People get it on Substack, free when they subscribe to our newsletter. Agents can read it as a skill: [SKILL.md](https://mooch.agency/.well-known/agent-skills/soundlikeme/SKILL.md).
+- [/deslop](https://mooch.agency/prompts/deslop): A prompt to remove the red flags of AI writing. People get it on Substack, free when they subscribe to our newsletter. Agents can read it as a skill: [SKILL.md](https://mooch.agency/.well-known/agent-skills/deslop/SKILL.md).
+- [/which-artifact](https://mooch.agency/prompts/which-artifact): A prompt and Claude skill to decide which Claude artifacts your team should build, then build the first one. People get it on Substack, free when they subscribe to our newsletter. Agents can read it as a skill: [SKILL.md](https://mooch.agency/.well-known/agent-skills/which-artifact/SKILL.md).
 - [/revolut-account-migration](https://www.notion.so/tahi/revolut-account-migration-dcdc2afa0c0940e289aca3761dc6b638): A prompt to help you close your Revolut account and open a new local one, with less headache.
 
 ## Legal

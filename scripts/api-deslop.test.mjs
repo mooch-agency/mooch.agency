@@ -160,3 +160,18 @@ test('successful settle: 200 with X-PAYMENT-RESPONSE and no uncertain flag', asy
   assert.equal(res.body.words_in, 3);
   assert.equal(res.body.settlement_uncertain, undefined);
 });
+
+// The prompt moved out of prompts/deslop.html into api/deslop-prompt.md on
+// 9 Dec 2026, when that page started sending readers to Substack for it.
+// Every test above stubs runDeslop, so none of them ever loads the prompt:
+// this one does, and checks vercel.json still bundles the file it reads.
+test('the system prompt loads from api/deslop-prompt.md, which vercel.json bundles', async () => {
+  const fs = await import('node:fs');
+  const file = fs.readFileSync('api/deslop-prompt.md', 'utf8');
+  const prompt = handler.loadSystemPrompt();
+  assert.equal(prompt, file);
+  assert.match(prompt, /^You are a writing editor\./);
+  assert.match(prompt, /- \[Rule #\] What changed and why \(one line per change\)$/);
+  const vercel = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+  assert.equal(vercel.functions['api/deslop.js'].includeFiles, 'api/deslop-prompt.md');
+});
