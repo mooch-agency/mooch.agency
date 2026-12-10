@@ -579,6 +579,12 @@
     .bento-card.tall { grid-row: span 1; }
     .bento-card.tall .name { font-size: 36px; }
   }
+  /* "See everything we've built" under the six tiles, linking to /work.
+     .ghost arrows nudge down because ghost buttons are usually in-page
+     anchors (ui.css); this one leaves the page, so it nudges right like the
+     tiles' own CTA arrows. */
+  .bento-more { margin-top: 40px; }
+  .bento-more .ghost:hover .arrow { transform: translateX(3px); }
 
   /* ───────── How we work ───────── */
   /* The process as an editorial list, the same shape as the work list above it
@@ -1174,21 +1180,33 @@ function track(name, data) {
     </div>
 
     <div class="bento-grid" data-reveal="child: .bento-card; cap: 5">
-      <!-- AXBeat leads the grid: it is the newest thing we ship and the only one
-           that publishes a public measurement, so it takes a tall tile at the
-           top rather than a regular one further down. The grid was packed
-           exactly four rows before this (12 cells, no gaps); a tall card adds
-           two, so the last cell of row five is now empty. That is the smallest
-           gap any addition could leave, and it sits bottom-right where it reads
-           as whitespace rather than as a missing tile.
-           No new CSS or JS: .bento-card.tall is the same tile Say Less and
-           toneofvoice.app already use, and the bento_click event picks up the
-           card's own .name text automatically (see the script at the foot). -->
-      <a class="bento-card tall" data-cat="product" href="/axbeat">
-        <span class="label">Product &middot; Live</span>
-        <span class="name">AXBeat</span>
-        <span class="blurb">The top 22 L2s, ranked on how well agents read their website and docs.</span>
-        <span class="cta"><span>See the board</span><span class="arrow">&rarr;</span></span>
+      <!-- Curated to six, in the order Natalie picked on 9 Dec 2026 (Notion:
+           "Things We've Built: shortlist for Nat"). Everything else, these six
+           included, lives on /work, linked below the grid. To change the pick,
+           move tiles between here and work.html, never add a seventh here.
+           The three prompts lead on purpose: they are the free Substack
+           sign-up. Tile sizes are unchanged: the prompts are regular tiles and
+           Say Less, AXBeat and toneofvoice.app keep their tall flagship tiles,
+           so three regulars fill row one and three talls fill rows two and
+           three. Nine cells, no gaps. bento_click reads each card's own .name
+           text, so a new tile needs no script change (see the foot). -->
+      <a class="bento-card" data-cat="prompt" href="/prompts/deslop">
+        <span class="label">Prompt</span>
+        <span class="name">/deslop</span>
+        <span class="blurb">Strip AI tells from any draft.</span>
+        <span class="cta"><span>Steal it</span><span class="arrow">&rarr;</span></span>
+      </a>
+      <a class="bento-card" data-cat="prompt" href="/prompts/soundlikeme">
+        <span class="label">Prompt</span>
+        <span class="name">/soundlikeme</span>
+        <span class="blurb">Make AI write in your voice.</span>
+        <span class="cta"><span>Steal it</span><span class="arrow">&rarr;</span></span>
+      </a>
+      <a class="bento-card" data-cat="prompt" href="/prompts/which-artifact">
+        <span class="label">Prompt</span>
+        <span class="name">/which-artifact</span>
+        <span class="blurb">Find the Claude artifacts worth building for your team.</span>
+        <span class="cta"><span>Steal it</span><span class="arrow">&rarr;</span></span>
       </a>
       <a class="bento-card tall" data-cat="prompt" href="/say-less">
         <span class="label">Prompt</span>
@@ -1196,17 +1214,11 @@ function track(name, data) {
         <span class="blurb">Cuts Claude Code fluff by 71%.</span>
         <span class="cta"><span>Steal it</span><span class="arrow">&rarr;</span></span>
       </a>
-      <a class="bento-card" data-cat="prompt" href="/prompts/deslop">
-        <span class="label">Prompt</span>
-        <span class="name">/deslop</span>
-        <span class="blurb">Strip AI tells from any draft.</span>
-        <span class="cta"><span>Steal it</span><span class="arrow">&rarr;</span></span>
-      </a>
-      <a class="bento-card" data-cat="prompt" href="https://github.com/gichigi/claude-doggy-dogg" target="_blank" rel="noopener">
-        <span class="label">Prompt</span>
-        <span class="name">claude doggy dogg</span>
-        <span class="blurb">Make Claude Code talk like Snoop Dogg.</span>
-        <span class="cta"><span>Steal it</span><span class="arrow">&rarr;</span></span>
+      <a class="bento-card tall" data-cat="product" href="/axbeat">
+        <span class="label">Product &middot; Live</span>
+        <span class="name">AXBeat</span>
+        <span class="blurb">The top 22 L2s, ranked on how well agents read their website and docs.</span>
+        <span class="cta"><span>See the board</span><span class="arrow">&rarr;</span></span>
       </a>
       <a class="bento-card tall" data-cat="product" href="https://toneofvoice.app">
         <span class="label">Product &middot; Live</span>
@@ -1214,43 +1226,14 @@ function track(name, data) {
         <span class="blurb">Professional tone of voice guidelines in seconds.</span>
         <span class="cta"><span>Try it</span><span class="arrow">&rarr;</span></span>
       </a>
-      <a class="bento-card" data-cat="product" href="https://joinhighway.xyz/">
-        <span class="label">Product &middot; Waitlist</span>
-        <span class="name">highway</span>
-        <span class="blurb">SEO articles that write themselves.</span>
-        <span class="cta"><span>Join waitlist</span><span class="arrow">&rarr;</span></span>
-      </a>
-      <a class="bento-card" data-cat="product" href="https://samantha.mooch.agency">
-        <span class="label">Product &middot; Live</span>
-        <span class="name">samantha</span>
-        <span class="blurb">Get any article read to you.</span>
-        <span class="cta"><span>Try it</span><span class="arrow">&rarr;</span></span>
-      </a>
-      <a class="bento-card" data-cat="plaything" href="/paulgraham">
-        <span class="label">Plaything</span>
-        <span class="name">Write like <em>Paul Graham</em></span>
-        <span class="blurb">Rewrite articles in Paul Graham's style.</span>
-        <span class="cta"><span>Play</span><span class="arrow">&rarr;</span></span>
-      </a>
-      <a class="bento-card" data-cat="plaything" href="https://sassgpt.vercel.app/">
-        <span class="label">Plaything</span>
-        <span class="name">sassgpt</span>
-        <span class="blurb">ChatGPT with attitude.</span>
-        <span class="cta"><span>Play</span><span class="arrow">&rarr;</span></span>
-      </a>
-      <a class="bento-card" data-cat="plaything" href="https://theopenclaws.com/">
-        <span class="label">Plaything</span>
-        <span class="name">openclaws</span>
-        <span class="blurb">Keep your agents running 24/7.</span>
-        <span class="cta"><span>Play</span><span class="arrow">&rarr;</span></span>
-      </a>
-      <a class="bento-card" data-cat="plaything" href="https://gravity-v0.vercel.app/">
-        <span class="label">Plaything</span>
-        <span class="name">gravity</span>
-        <span class="blurb">vibe coding app that roasts your ideas.</span>
-        <span class="cta"><span>Play</span><span class="arrow">&rarr;</span></span>
-      </a>
     </div>
+
+    <!-- The way through to the full list: the shared .ghost button, so it reads
+         as a secondary action under the grid without competing with the hero
+         pill. Event: bento_see_all (see the script at the foot). -->
+    <p class="bento-more">
+      <a class="ghost" href="/work" id="bentoSeeAll">See everything we've built <span class="arrow" aria-hidden="true">&rarr;</span></a>
+    </p>
   </div>
 </section>
 
@@ -1458,6 +1441,16 @@ function track(name, data) {
         window.va('event', { name: 'bento_click', data: { item: name ? name.textContent.trim() : card.href } });
       });
     });
+
+    // "See everything we've built" under the grid: how many visitors go on
+    // from the six to the full list on /work. Its own name, not bento_click,
+    // because leaving for the list is a different intent from opening a build.
+    var seeAll = document.getElementById('bentoSeeAll');
+    if (seeAll) {
+      seeAll.addEventListener('click', function () {
+        try { if (window.va) window.va('event', { name: 'bento_see_all' }); } catch (e) { /* analytics never breaks the page */ }
+      });
+    }
 
     // Contact closer: booking pill
     var contactCta = document.getElementById('contactCta');

@@ -23,6 +23,10 @@ Every page here is also available as Markdown: request it with `Accept: text/mar
 - [Ethereum UX](https://mooch.agency/ethereum): UX teardown of Ethereum wallet interactions, scoring clarity and confidence at every step.
 - [EthUX.design](https://mooch.agency/ethux): Contributing to Ethereum UX for humans and AI agents. We contributed plain-language guidance to EthUX.design, an open project that teaches AI agents web3 UX best practice, in two merged pull requests. In a 27-run blind test, runs missing the plain word fell from 7 of 9 without guidance to 3 of 9 with the existing guidance and 1 of 9 after our changes.
 
+## Everything we've built
+
+- [Everything we've built](https://mooch.agency/work): The full list of Mooch's own products, prompts and playthings, each linking to the thing itself. The six on the homepage come first. Client work is not listed here; see Case studies.
+
 ## Measures
 
 - [AXBeat](https://mooch.agency/axbeat): The top 22 Ethereum Layer 2 rollups ranked on agent experience, website and docs scored separately. Each host scores on how many of Cloudflare's 16 scored agent-readiness checks it passes, republished unaltered, re-scanned weekly.

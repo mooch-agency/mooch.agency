@@ -57,27 +57,19 @@ Your report will land at  within one business day. Check your spam in case it's 
 
 Products we ship, prompts you can steal, things we built for fun.
 
-- [Product · Live AXBeat The top 22 L2s, ranked on how well agents read their website and docs. See the board→](https://mooch.agency/axbeat)
+- [Prompt /deslop Strip AI tells from any draft. Steal it→](https://mooch.agency/prompts/deslop)
+
+- [Prompt /soundlikeme Make AI write in your voice. Steal it→](https://mooch.agency/prompts/soundlikeme)
+
+- [Prompt /which-artifact Find the Claude artifacts worth building for your team. Steal it→](https://mooch.agency/prompts/which-artifact)
 
 - [Prompt Say Less Cuts Claude Code fluff by 71%. Steal it→](https://mooch.agency/say-less)
 
-- [Prompt /deslop Strip AI tells from any draft. Steal it→](https://mooch.agency/prompts/deslop)
-
-- [Prompt claude doggy dogg Make Claude Code talk like Snoop Dogg. Steal it→](https://github.com/gichigi/claude-doggy-dogg)
+- [Product · Live AXBeat The top 22 L2s, ranked on how well agents read their website and docs. See the board→](https://mooch.agency/axbeat)
 
 - [Product · Live tone*of*voice.app Professional tone of voice guidelines in seconds. Try it→](https://toneofvoice.app)
 
-- [Product · Waitlist highway SEO articles that write themselves. Join waitlist→](https://joinhighway.xyz)
-
-- [Product · Live samantha Get any article read to you. Try it→](https://samantha.mooch.agency)
-
-- [Plaything Write like *Paul Graham* Rewrite articles in Paul Graham's style. Play→](https://mooch.agency/paulgraham)
-
-- [Plaything sassgpt ChatGPT with attitude. Play→](https://sassgpt.vercel.app)
-
-- [Plaything openclaws Keep your agents running 24/7. Play→](https://theopenclaws.com)
-
-- [Plaything gravity vibe coding app that roasts your ideas. Play→](https://gravity-v0.vercel.app)
+[See everything we've built](https://mooch.agency/work)
 
 **03** How we work
 
