@@ -568,16 +568,9 @@
   .bento-card .cta .arrow { font-size: 14px; color: var(--ink); transition: transform var(--t-deliver) var(--ease-deliver); }
   .bento-card:hover .cta .arrow { transform: translateX(4px); }
   .bento-card.wide { grid-column: span 2; }
-  /* Primary flagship tiles: 1×2 tall with enlarged content so they draw the eye */
-  .bento-card.tall { grid-row: span 2; padding: 36px 32px; }
-  .bento-card.tall .name { font-size: 48px; margin-top: 8px; }
-  .bento-card.tall .blurb { font-size: 15px; color: var(--ink); max-width: 34ch; margin-top: 4px; text-wrap: pretty; }
-  .bento-card.tall .cta { font-size: 11px; margin-top: 16px; }
   @media (max-width: 640px) {
     .bento-grid { grid-template-columns: 1fr; }
     .bento-card.wide { grid-column: span 1; }
-    .bento-card.tall { grid-row: span 1; }
-    .bento-card.tall .name { font-size: 36px; }
   }
   /* "See everything we've built" under the six tiles, linking to /work.
      .ghost arrows nudge down because ghost buttons are usually in-page
@@ -1185,10 +1178,8 @@ function track(name, data) {
            included, lives on /work, linked below the grid. To change the pick,
            move tiles between here and work.html, never add a seventh here.
            The three prompts lead on purpose: they are the free Substack
-           sign-up. Tile sizes are unchanged: the prompts are regular tiles and
-           Say Less, AXBeat and toneofvoice.app keep their tall flagship tiles,
-           so three regulars fill row one and three talls fill rows two and
-           three. Nine cells, no gaps. bento_click reads each card's own .name
+           sign-up. All six tiles are the same size (Nat, 10 Dec), two rows of
+           three, so the order does the ranking. bento_click reads each card's own .name
            text, so a new tile needs no script change (see the foot). -->
       <a class="bento-card" data-cat="prompt" href="/prompts/deslop">
         <span class="label">Prompt</span>
@@ -1208,19 +1199,19 @@ function track(name, data) {
         <span class="blurb">Find the Claude artifacts worth building for your team.</span>
         <span class="cta"><span>Steal it</span><span class="arrow">&rarr;</span></span>
       </a>
-      <a class="bento-card tall" data-cat="prompt" href="/say-less">
+      <a class="bento-card" data-cat="prompt" href="/say-less">
         <span class="label">Prompt</span>
         <span class="name">Say Less</span>
         <span class="blurb">Cuts Claude Code fluff by 71%.</span>
         <span class="cta"><span>Steal it</span><span class="arrow">&rarr;</span></span>
       </a>
-      <a class="bento-card tall" data-cat="product" href="/axbeat">
+      <a class="bento-card" data-cat="product" href="/axbeat">
         <span class="label">Product &middot; Live</span>
         <span class="name">AXBeat</span>
         <span class="blurb">The top 22 L2s, ranked on how well agents read their website and docs.</span>
         <span class="cta"><span>See the board</span><span class="arrow">&rarr;</span></span>
       </a>
-      <a class="bento-card tall" data-cat="product" href="https://toneofvoice.app">
+      <a class="bento-card" data-cat="product" href="https://toneofvoice.app">
         <span class="label">Product &middot; Live</span>
         <span class="name">tone<em>of</em>voice.app</span>
         <span class="blurb">Professional tone of voice guidelines in seconds.</span>
