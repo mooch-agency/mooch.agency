@@ -8,7 +8,7 @@ Skill + prompt
 
 Find the Claude artifacts that are worth building for your team.
 
-[Get the prompt](https://moochagency.substack.com/p/which-artifact-find-the-claude-artifacts) Free with Last Week in AI
+[Get the prompt](#prompt) Free when you subscribe to our newsletter
 
 Use case Deciding what your team builds
 
@@ -51,7 +51,7 @@ Sample output
 
 ## § 04 Get the prompt
 
-Free. Subscribe to Last Week in AI and it's yours.
+Free when you subscribe to our newsletter.
 
 [Get the prompt](https://moochagency.substack.com/p/which-artifact-find-the-claude-artifacts)
 

@@ -336,7 +336,9 @@
   .case-body .get-band .pill:hover { background: var(--surface); }
   .case-body .get-band .pill:focus-visible { outline-color: var(--paper); }
 
-  /* Hero: the deliverable is one click from the top, no scrolling. */
+  /* Hero: jumps down to section 04, so the arrow points down and nudges
+     down on hover, like .ghost in ui.css. */
+  .hero-get .pill:hover .arrow { transform: translateY(3px); }
   .hero-get {
     display: flex;
     flex-wrap: wrap;
@@ -586,7 +588,7 @@
     <div class="eyebrow reveal d1"><span class="rule"></span> Skill + prompt</div>
     <h1 class="reveal d2">/which-<em>artifact</em></h1>
     <p class="standfirst reveal d3">Find the Claude artifacts that are worth building for your team.</p>
-    <p class="hero-get reveal d3"><a class="pill" href="https://moochagency.substack.com/p/which-artifact-find-the-claude-artifacts" target="_blank" rel="noopener" aria-label="Get the prompt on Substack (opens in a new tab)" data-prompt-get="which-artifact" data-prompt-from="hero">Get the prompt <span class="arrow" aria-hidden="true">&rarr;</span></a> <span class="hero-get-note">Free with Last Week in AI</span></p>
+    <p class="hero-get reveal d3"><a class="pill" href="#prompt">Get the prompt <span class="arrow" aria-hidden="true">&darr;</span></a> <span class="hero-get-note">Free when you subscribe to our newsletter</span></p>
     <dl class="case-meta reveal d4">
       <div><dt>Use case</dt><dd>Deciding what your team builds</dd></div>
       <div><dt>Works with</dt><dd>Claude, ChatGPT, Gemini</dd></div>
@@ -652,7 +654,7 @@
 
     <div class="get-band colophon-dark">
       <h2 id="prompt"><span class="num">&sect; 04</span>Get the prompt</h2>
-      <p>Free. Subscribe to Last Week in AI and it&#39;s yours.</p>
+      <p>Free when you subscribe to our newsletter.</p>
       <p class="get-prompt"><a class="pill" href="https://moochagency.substack.com/p/which-artifact-find-the-claude-artifacts" target="_blank" rel="noopener" aria-label="Get the prompt on Substack (opens in a new tab)" data-prompt-get="which-artifact" data-prompt-from="section">Get the prompt <span class="arrow" aria-hidden="true">&rarr;</span></a></p>
     </div>
 
