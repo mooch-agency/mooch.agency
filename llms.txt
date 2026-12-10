@@ -59,5 +59,4 @@ Every page here is also available as Markdown: request it with `Accept: text/mar
 - [gravity](https://gravity-v0.vercel.app): Clone of v0.dev that roasts your app ideas.
 - [egotrip](https://egotrip.vercel.app): A snobby AI travel agent who finds the sunniest cities near you.
 - [onlyfans](https://onlyfans-gpu.vercel.app): Pre-loved GPU marketplace for discerning buyers. Mockup.
-- [alibi](https://alibi-saas.vercel.app): Client dispute app channelling a legal drama. Mockup.
 - [write like paul graham](https://mooch.agency/paulgraham): Paste your writing, get it back in Paul Graham's voice. Built from 208 of his essays.
