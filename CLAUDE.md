@@ -300,6 +300,11 @@ outreach has gone out, treat display names as frozen.
 
 Leads land via `api/axbeat-lead.js` in the same Notion "Inbound Audit Leads" DB as
 the homepage audit band (Reviewer: Natalie), so there is one review queue. The
+`Source` column tells them apart (`AXBeat` or `Homepage audit`, set by each
+endpoint; AXBeat ids also start `axb_`). An AXBeat row is never Approved: its
+report is written and sent by hand, one page per chain, and the audit batch
+skips it (`isAuditLead` in `audit/scripts/leads.mjs`). The form saves only the
+email, so Site URL is the email's domain, not the chain's site. The
 endpoint accepts any work email (the board-domain allowlist was deliberately
 dropped 17 Sep 2026: the board is public, so gating on it added nothing); its
 guards are local-part syntax, Mailchecker's disposable blocklist, an MX lookup

@@ -155,6 +155,9 @@ async function createLeadRow({ url, email, auditId }) {
       "Site URL": { title: [{ text: { content: url } }] },
       Email: { email },
       "Audit ID": { rich_text: [{ text: { content: auditId } }] },
+      // The DB is shared with AXBeat's report requests; only this source runs
+      // through the audit batch.
+      Source: { select: { name: "Homepage audit" } },
       Status: { select: { name: "New" } },
       Reviewer: { people: [{ id: NATALIE_USER_ID }] },
     },
