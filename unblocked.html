@@ -22,13 +22,19 @@
 <meta name="twitter:description" content="Type a headline, get a banner. Your words become braille dots on a pastel ground, and the same words always make the same one.">
 <meta name="twitter:image" content="https://mooch.agency/og-unblocked.png?v=aae7e8ea">
 <meta name="twitter:image:alt" content="Unblocked. Type a headline, get a banner. Same words, same banner, every time.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<!-- Instrument Serif from the site's own fonts/ (the same files the banner
+     draws with), not Google Fonts. The page's largest paint is the italic
+     "Unblocked." heading, and waiting on two more origins (the stylesheet,
+     then the font) put it at the 2.5s mobile budget. The italic it needs is
+     preloaded; the roman follows from the @font-face below. -->
+<link rel="preload" href="/fonts/InstrumentSerif-Italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/motion.css">
 <link rel="stylesheet" href="/ui.css">
 <style>
+  @font-face { font-family: 'Instrument Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/InstrumentSerif-Regular.woff2') format('woff2'); }
+  @font-face { font-family: 'Instrument Serif'; font-style: italic; font-weight: 400; font-display: swap; src: url('/fonts/InstrumentSerif-Italic.woff2') format('woff2'); }
+
   /* One screen, no page scroll. Phones stack title, banner and controls; from
      900px the banner takes the left of the screen and the controls a column on
      the right. If a screen is too short for everything, the content area
@@ -400,8 +406,11 @@
   /* Background: the dot is the motif. Auto (the colour your headline
      picked) comes first, set apart by a hairline; the chosen dot gets a
      black ring. Each 24px dot sits in a 40px target. */
-  .swatches { display: flex; flex-wrap: wrap; align-items: center; margin-inline: -8px; }
-  .swatch { position: relative; display: grid; place-items: center; width: 40px; height: 40px; cursor: pointer; }
+  /* One row, always: in a narrow panel the targets give up a little width
+     (down to 30px, the dots stay 24px) rather than drop black onto a
+     second line on its own. */
+  .swatches { display: flex; flex-wrap: nowrap; align-items: center; margin-inline: -8px; }
+  .swatch { position: relative; display: grid; place-items: center; flex: 0 1 40px; min-width: 30px; height: 40px; cursor: pointer; }
   .swatch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
   .swatch .dot {
     width: 24px;
@@ -452,7 +461,7 @@
   @media (max-width: 899px) {
     .seg-style { height: 50px; } /* 44px options inside the 3px inset */
     .seg-grid { grid-auto-rows: 44px; }
-    .swatch { width: 44px; height: 44px; }
+    .swatch { flex-basis: 44px; height: 44px; }
     .swatches { margin-inline: -10px; }
     .num input, .tag { height: 44px; font-size: 16px; }
   }
@@ -1549,8 +1558,8 @@
   });
 
   /* ── First paint ──
-     The banner paints just after the page's first frame, so the words and
-     controls never wait on it. Download flushes it first if you are quicker. */
+     The banner paints after the page's own words, so they never wait on it
+     (see the heading face below). Download flushes it first if you are quicker. */
   B.GROUND_KEYS.forEach(function (k) {
     var dot = document.querySelector('input[name="ground"][value="' + k + '"] + .dot');
     if (dot) dot.style.setProperty('--sw', B.GROUNDS[k].bg);
@@ -1559,7 +1568,15 @@
   syncV2();
   syncStyle();
   fitSeed();
-  requestAnimationFrame(function () { setTimeout(flush, 0); });
+  // The banner's first draw waits for the heading's face (at most 1.5s): the
+  // italic "Unblocked." is the page's largest paint, and a first draw that
+  // lands just before the font arrives holds that paint back by its length.
+  // A frame later the banner draws; Download flushes it sooner if needed.
+  var headingFace = document.fonts && document.fonts.load
+    ? document.fonts.load('italic 400 40px "Instrument Serif"').catch(function () {}) : Promise.resolve();
+  Promise.race([headingFace, new Promise(function (done) { setTimeout(done, 1500); })]).then(function () {
+    requestAnimationFrame(function () { setTimeout(flush, 0); });
+  });
 
   var resizing = false;
   window.addEventListener('resize', function () {

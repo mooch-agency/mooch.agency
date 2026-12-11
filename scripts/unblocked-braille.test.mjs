@@ -17,7 +17,7 @@ const M = {
   capHeight: (f, size) => 0.7 * size,
 };
 
-const SIZES = [[1920, 1080], [1456, 1048], [2000, 800], [1080, 1080], [1080, 1350], [320, 320], [4000, 320], [320, 4000], [1201, 631]];
+const SIZES = [[1920, 1080], [1456, 816], [2000, 800], [1080, 1080], [1080, 1350], [320, 320], [4000, 320], [320, 4000], [1201, 631]];
 const HEADLINES = ['mooch', 'Decide slow.', 'Last week in AI #020', 'How we accidentally became generative artists', '2026', 'Café déjà vu'];
 
 test('the seed: whitespace collapsed, a closing full stop dropped, letters only', () => {
@@ -114,12 +114,15 @@ test('plates: symmetric, no dot cut, no orphan, at every size', () => {
   }
 });
 
-test('one design everywhere: every preset sets the headline exactly as Instagram does, scaled', () => {
+test('one design per family: every preset sets the headline exactly as its family reference does, scaled', () => {
+  // Upright and square frames are crops of 4:5 (Instagram); landscape ones of 16:9 (LinkedIn).
+  const families = { upright: [1080, 1350], landscape: [1920, 1080] };
   for (const h of TEXTS) {
-    const ref = lay(h, 1080, 1350), r = ref.text, rs = ref.s;
     for (const [W, H] of PRESETS) {
-      const L = lay(h, W, H), T = L.text, s = L.s;
-      assert.equal(T.units, r.units, `${h} ${W}x${H}: size`);
+      const fam = B.reference(W, H).family, [RW, RH] = families[fam];
+      assert.equal(B.reference(W, H).ownWidth, false, `${W}x${H}: a preset narrower than its family's shape`);
+      const ref = lay(h, RW, RH), r = ref.text, rs = ref.s, L = lay(h, W, H), T = L.text, s = L.s;
+      assert.equal(T.units, r.units, `${h} ${W}x${H} (${fam}): size`);
       assert.deepEqual(T.lines.map((l) => l.t + l.e), r.lines.map((l) => l.t + l.e), `${h} ${W}x${H}: line breaks`);
       for (const k of ['x0', 'x1', 'y0', 'y1']) {
         const c = k[0] === 'x' ? L.art.cx : L.art.cy, rc = k[0] === 'x' ? ref.art.cx : ref.art.cy;
@@ -128,15 +131,45 @@ test('one design everywhere: every preset sets the headline exactly as Instagram
       assert.ok(Math.abs(T.plate.r / s - r.plate.r / rs) < 1e-6, `${h} ${W}x${H}: plate corner`);
     }
   }
+  assert.deepEqual(PRESETS.map(([W, H]) => B.reference(W, H).family), ['landscape', 'landscape', 'landscape', 'upright', 'upright']);
 });
 
-test('on the 4:5 reference: whole cells, the middle track only, a dot column left either side', () => {
+test('landscape frames keep a whole dot column of the middle row either side of the plate', () => {
   for (const h of TEXTS) {
-    const L = lay(h, 1080, 1350), A = L.art, P = L.text.plate, s = L.s;
+    for (const [W, H] of PRESETS.filter(([w, hh]) => B.reference(w, hh).family === 'landscape')) {
+      const L = lay(h, W, H), A = L.art, P = L.text.plate;
+      // A middle-row dot beside the plate, wholly inside the frame, on each side.
+      const whole = (side) => A.marks.some((m) => Math.abs(m.y - A.cy) < 1e-6 && (side > 0 ? m.x - A.r >= P.x1 : m.x + A.r <= P.x0) && m.x - A.r >= 0 && m.x + A.r <= W);
+      assert.ok(whole(1) && whole(-1), `${h} ${W}x${H}: no whole dot column beside the plate`);
+    }
+  }
+});
+
+test('the families meet at 5:4: just under it is set on 4:5, at or over it on its own width up to 16:9', () => {
+  assert.equal(B.reference(1349, 1080).family, 'upright');
+  assert.equal(B.reference(1349, 1080).refW, 432);
+  assert.equal(B.reference(1350, 1080).family, 'landscape');
+  assert.equal(B.reference(1350, 1080).refW, 675);
+  assert.equal(B.reference(1920, 1080).refW, 960);
+  assert.equal(B.reference(4000, 320).refW, 960);
+});
+
+test('the words breathe: side air at least the air above and below, whole cells, the middle track only', () => {
+  // Tahi, 7 Dec: "why so bunched and tight". In a frame wide enough to show
+  // the dots beside the words, the nearest one is at least as far from the
+  // ink as the outer tracks' dots are from the cap top and the baseline.
+  for (const h of TEXTS) {
+    const L = lay(h, 4000, 540), A = L.art, T = L.text, P = T.plate, s = L.s;
     assert.equal(splitCells(L, P), 0, `${h}: plate splits a cell`);
     assert.ok((P.y1 - A.cy) / s <= 200 - 48 - 17 + 1e-6, `${h}: plate reaches the outer tracks`);
-    const visible = A.marks.filter((m) => Math.abs(m.y - A.cy) < 1e-6 && m.x > P.x1 && m.x < L.W);
-    assert.ok(visible.length > 0, `${h}: no dot column visible beside the plate`);
+    // The fake measurer's ink: 0.5em a character from the line's start, the
+    // roman part closed up by its -0.02em letter-spacing.
+    const inkHalf = Math.max(...T.lines.map((l) => (Array.from(l.t).length * 0.48 + Array.from(l.e).length * 0.5) * T.size / 2)) / s;
+    const n = T.lines.length, capHalf = (0.7 * T.size + Math.round((n - 1) * T.size * 1.02)) / 2 / s;
+    const dots = A.marks.filter((m) => Math.abs(m.y - A.cy) < 1e-6 && m.x > P.x1).map((m) => (m.x - A.cx - A.r) / s);
+    assert.ok(dots.length, `${h}: no dot beside the plate in a wide frame`);
+    const side = Math.min(...dots) - inkHalf, down = 200 - 48 - 17 - capHalf;
+    assert.ok(side >= down - 1, `${h}: side air ${side.toFixed(1)}u is less than the air above and below, ${down.toFixed(1)}u`);
   }
 });
 
@@ -171,8 +204,8 @@ test('narrow custom frames fit the words to the frame instead of squeezing them 
     assert.equal(B.cutMarks(T.plate, L.art).length, 0);
     assert.equal(splitCells(L, T.plate), 0, `${W}x${H}: plate splits a cell`);
   }
-  // Presets still keep their column: these rules never touch a 4:5 or wider frame.
-  assert.equal(lay('Decide slow', 1080, 1350).text.units, lay('Decide slow', 1920, 1080).text.units);
+  // Square is set exactly as Instagram is: these rules never touch a frame at 4:5 or wider.
+  assert.equal(lay('Decide slow', 1080, 1350).text.units, lay('Decide slow', 1080, 1080).text.units);
 });
 
 test('Chinese and Japanese headlines close on their own full stop', () => {

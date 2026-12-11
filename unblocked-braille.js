@@ -82,7 +82,11 @@
   var RING_W = 1.2;      // ring stroke, drawn inside the dot's edge so a ring and a dot have the same outline
   var RING_ALPHA = 0.3;
   var AIR = 2;           // between a plate edge and any dot it leaves visible
-  var REF_ASPECT = 0.8;  // the headline is set on a frame this wide for its height: Instagram, 4:5
+  // The headline is set on a reference frame, one per family of shapes
+  // (see reference() below): Instagram's 4:5 for upright and square frames,
+  // 16:9 (LinkedIn, Substack) for landscape ones, which start at 5:4.
+  var REF_ASPECT = 0.8, LANDSCAPE_ASPECT = 16 / 9, LANDSCAPE_FROM = 1.25;
+  var STRIP = 600;       // how far past the reference's edges the headline's plate may look, in u
 
   // Six-dot braille, dots 1-2-3 down the left column and 4-5-6 down the right.
   var BRAILLE = {
@@ -145,7 +149,7 @@
   /* ── Sizes ── */
   var PRESETS = [
     { key: 'linkedin', name: 'LinkedIn', w: 1920, h: 1080 },
-    { key: 'substack', name: 'Substack', w: 1456, h: 1048 },
+    { key: 'substack', name: 'Substack', w: 1456, h: 816 },
     { key: 'x', name: 'X Articles', w: 2000, h: 800 },
     { key: 'square', name: 'Square', w: 1080, h: 1080 },
     { key: 'instagram', name: 'Instagram post', w: 1080, h: 1350 }
@@ -301,7 +305,16 @@
   // browser that draws a canvas gets the same advances. Width counts the
   // trailing spacing, as CSS does.
   function spacedWidth(M, t, f, ls) { return t ? M.width(t, f) + chars(t).length * ls : 0; }
-  function glyphX(M, cs, i, f, ls) { return (i ? M.width(cs.slice(0, i).join(''), f) : 0) + i * ls; }
+  // Where glyph i starts: the width of the text up to and including it,
+  // less its own width. That carries the kern between glyph i - 1 and glyph
+  // i onto glyph i. (Until 7 Dec this was the width of the text before it,
+  // which leaves that kern out, so each kern landed one glyph late: after a
+  // capital W, whose kern to "e" is -6.2% of the size, the first e of "Week"
+  // sat 12px right at 208px, against the second. Tahi: "why are the es like
+  // this".)
+  function glyphX(M, cs, i, f, ls) {
+    return (i ? M.width(cs.slice(0, i + 1).join(''), f) - M.width(cs[i], f) : 0) + i * ls;
+  }
 
   function smartQuotes(s) {
     return s.replace(/\.\.\./g, '…')
@@ -496,15 +509,36 @@
   }
 
   /* ── The headline, set once in design units ────────────────────────────
-     One design everywhere (Tahi, 4 Dec 2026): the headline's size, its line
-     breaks and its plate are set on a reference frame, the narrowest preset
-     shape (Instagram, 4:5, so 432 x 540u), and reused unchanged at every
-     size, scaled by s. A wider frame only shows more cells either side. A
-     custom frame narrower than 4:5 is its own reference, so the words fit.
+     One design per family of shapes (Tahi, 4 Dec 2026; two families since
+     7 Dec): the headline's size, its line breaks and its plate are set on a
+     reference frame and reused unchanged at every size in the family,
+     scaled by s. A wider frame only shows more cells either side.
+       - Upright and square frames (narrower than 5:4) use Instagram's 4:5,
+         432 x 540u. Square and Instagram are crops of it.
+       - Landscape frames (5:4 and wider) use 16:9, 960 x 540u, the
+         narrowest landscape preset: LinkedIn and Substack are 16:9, X
+         Articles (5:2) a crop. So short headlines get the room for one line.
+       - A frame narrower than its family's shape (under 4:5, or between 5:4
+         and 16:9) is its own reference, so the words fit it.
+     The step between families is at 5:4: a frame just narrower is set on
+     4:5, one just wider on its own width, about 675u.
      On the reference:
-       - the plate snaps to whole cells, stays inside the middle track (never
-         into the top or bottom one), and leaves at least one dot column of
-         the middle track visible either side, inside the frame;
+       - the words fit its width, 0.3em clear of each edge;
+       - the words breathe (Tahi, 7 Dec: "why so bunched and tight"): the
+         nearest visible dot beside them is at least as far from their ink
+         as the dots above and below are from their cap and baseline. The
+         plate covers whole cells out to that distance, past the reference
+         frame if it must, so on Square and Instagram a wide headline's
+         plate covers the middle row. (Until 7 Dec the plate had to keep a dot
+         column inside the 4:5 frame, which capped it at the innermost
+         gutter: "Last Week in AI #021" got 107px on LinkedIn, two lines,
+         19u from the dots beside it against 89u above and below.)
+       - on landscape frames the plate leaves at least one whole dot column
+         of the middle track visible either side, inside the reference frame
+         (Tahi, 7 Dec: "keep the dots"), and the words shrink, then wrap,
+         to keep both that and their air;
+       - the plate stays inside the middle track (off the top and bottom
+         ones) unless the lines cannot otherwise reach the floor;
        - the size is the largest that allows, up to 104u: one line shrinks to
          the 76u floor first, then 2 or 3 balanced lines (fewest first, no
          orphan, no weak break) are tried the same way;
@@ -512,31 +546,47 @@
          5 lines), and only below 20u are words over 22 characters cut.
      Ink widths are measured once at 100px and scaled, so nothing here
      depends on the frame's pixel size. Sizes step in half units. */
-  function designText(seed, headline, refW, M) {
-    var R = art(seed, refW, UNIT_H), ls = HEAD_LS * 100;
+  // The reference a frame's headline is set on: its family's shape, or the
+  // frame itself if it is narrower than that shape. ownWidth marks the
+  // latter, and tall the frames narrower than 4:5, the only ones where the
+  // plate may cover the outer tracks.
+  function reference(W, H) {
+    var aspect = W / H, family = aspect >= LANDSCAPE_FROM - 1e-9 ? LANDSCAPE_ASPECT : REF_ASPECT;
+    var refAspect = Math.min(family, aspect);
+    return { family: family === LANDSCAPE_ASPECT ? 'landscape' : 'upright', aspect: refAspect, refW: refAspect * UNIT_H,
+      ownWidth: aspect < family - 1e-9, tall: aspect < REF_ASPECT - 1e-9, keepCell: family === LANDSCAPE_ASPECT };
+  }
+
+  function designText(seed, headline, ref, M) {
+    var refW = ref.refW;
+    // The reference's own lattice, run on past its edges: the plate may
+    // reach beyond the reference frame, and the dots there are the ones a
+    // wider frame in the family shows beside the words. Positions about the centre do not
+    // depend on the frame, so this is the same lattice every preset crops.
+    var R = art(seed, refW + 2 * STRIP, UNIT_H), ls = HEAD_LS * 100;
     var fN = font('normal', 100, SERIF), fI = font('italic', 100, SERIF), fb = M.box(fN), cap = M.capHeight(fN, 100);
-    var cols = R.marks.filter(function (m) { return Math.abs(m.y - R.cy) < 1e-9 && Math.abs(m.x - R.cx) <= refW / 2; })
-      .map(function (m) { return Math.abs(m.x - R.cx); });
-    // Limits, each { most, inkMax }: most is how far the plate may reach
-    // (half-width, half-height), inkMax how wide the words may be (half,
-    // with the plate's least padding).
-    //   keepColumn: the plate stops short of the outermost dot column of the
-    //     middle track that sits inside the frame, and off the outer tracks.
-    //     This is the rule on the 4:5 reference, so on every preset.
-    //   fitWidth: for a custom frame narrower than 4:5, where keeping a
-    //     column would squeeze the words into the innermost gutter (a 9:16
-    //     story gave "Decide slow" 50px). The words fit the frame's width;
-    //     the plate, still whole cells, may cover the middle row and run
-    //     past the frame's edges, and stays off the outer tracks.
-    //   fitTall: the same, and the plate may cover the outer tracks too,
-    //     only if the words cannot otherwise reach the floor.
-    var col = cols.length ? Math.max.apply(null, cols) - R.r - AIR : null, HH = TRACK_GAP - DOT_PITCH - DOT_R - AIR;
-    var keepColumn = col === null ? null : { most: { hw: col, hh: HH }, inkMax: col };
-    var fitWidth = { most: { hw: Infinity, hh: HH }, inkMax: refW / 2 };
-    var fitTall = { most: { hw: Infinity, hh: Infinity }, inkMax: refW / 2 };
-    var most, inkMax;
+    // Whole cells as obstacles, and the middle track's cells folded about
+    // the centre: [inner edge, outer edge] of each, AIR included.
     var cells = cellBoxes(R, R.cx, R.cy);
+    var middle = cells.filter(function (o) { return o.y0 < 0 && o.y1 > 0; }).map(function (o) { return fold(o.x0, o.x1); });
+    // The band the plate keeps to, and the edge of the outer tracks' nearest
+    // dots, both measured from the centre.
+    var OUTER = TRACK_GAP - DOT_PITCH - DOT_R, HH = OUTER - AIR;
+    // Landscape banners keep their dots (Tahi, 7 Dec): at least one whole
+    // dot column of the middle track stays visible either side of the
+    // plate, inside the reference frame. The plate covers whole cells, so
+    // it stops at the inner edge of the outermost middle cell whose inner
+    // column sits wholly inside the frame (its outer column may run off the
+    // edge, as at 4:5).
+    var keep = Infinity;
+    if (ref.keepCell) {
+      middle.forEach(function (b) {
+        var innerColumnOut = b[0] + AIR + 0.01 + 2 * R.r;
+        if (b[0] > 0 && innerColumnOut <= refW / 2) keep = keep === Infinity ? b[0] : Math.max(keep, b[0]);
+      });
+    }
     function box(p) { return { x0: R.cx - p.hw, x1: R.cx + p.hw, y0: R.cy - p.hh, y1: R.cy + p.hh, r: 0 }; }
+    var tall = false;
 
     function attempt(cut, lowest) {
       var hw = headlineWords(headline, cut), words = hw.words, N = words.length, last = N - 1, cache = {};
@@ -563,21 +613,31 @@
         }
         var weak = b.weak && n > 1;
         var lh = 100 * HEAD_LH, b1 = (cap - (n - 1) * lh) / 2, top = b1 - ((lh - (fb.ascent + fb.descent)) / 2 + fb.ascent);
-        return { lines: lines, half: half, halfH: Math.max(-top, top + n * lh), weak: weak };
+        // capHalf: half the span from the first cap top to the last baseline.
+        return { lines: lines, half: half, halfH: Math.max(-top, top + n * lh), capHalf: (cap + (n - 1) * lh) / 2, weak: weak };
       }
       function plateAt(sh, z) {
-        var k = z / 100;
-        var want = { hw: sh.half * k + PAD_X * z, hh: sh.halfH * k + PAD_Y * z };
-        var floor = { hw: sh.half * k + PAD_X_MIN * z, hh: sh.halfH * k + PAD_Y_MIN * z };
-        if (floor.hw > inkMax || floor.hh > most.hh) return null;
-        var p = settleSymmetric(cells, want, floor, most);
+        var k = z / 100, ink = sh.half * k;
+        if (ink + PAD_X_MIN * z > refW / 2) return null;
+        var hh = { want: sh.halfH * k + PAD_Y * z, floor: sh.halfH * k + PAD_Y_MIN * z };
+        if (!tall && hh.floor > HH) return null;
+        // Side air no less than the air above and below: every middle-row
+        // cell with a dot nearer the ink than that is covered, whole.
+        var air = tall ? PAD_X * z : Math.max(PAD_X * z, OUTER - sh.capHalf * k), cover = 0;
+        middle.forEach(function (b) { if (b[0] + AIR + 0.01 < ink + air) cover = Math.max(cover, b[1]); });
+        var floor = { hw: Math.max(ink + PAD_X_MIN * z, cover), hh: hh.floor };
+        if (floor.hw > keep) return null;
+        var want = { hw: Math.min(keep, Math.max(floor.hw, ink + PAD_X * z)), hh: hh.want };
+        var p = settleSymmetric(cells, want, floor, { hw: keep, hh: tall ? Infinity : HH });
         return p && !cutMarks(box(p), R).length ? p : null;
       }
       function largest(sh, hi, lo) {
         for (var z = Math.floor(hi * 2) / 2; z >= lo; z -= 0.5) { var p = plateAt(sh, z); if (p) return { size: z, plate: p, lines: sh.lines }; }
         return null;
       }
-      function ceiling(sh) { return Math.min(HEAD_MAX, inkMax / (sh.half / 100 + PAD_X_MIN), most.hh / (sh.halfH / 100 + PAD_Y_MIN)); }
+      function ceiling(sh) {
+        return Math.min(HEAD_MAX, Math.min(refW / 2, keep) / (sh.half / 100 + PAD_X_MIN), tall ? Infinity : HH / (sh.halfH / 100 + PAD_Y_MIN));
+      }
       var shapes = [], n, r;
       for (n = 1; n <= HEAD_LINES_MAX; n++) shapes[n] = shape(n);
       // At the floor or above: fewest lines first, never a weak break.
@@ -598,20 +658,17 @@
       });
       return best[1] && (!best[0] || best[1].size >= 1.25 * best[0].size) ? best[1] : best[0];
     }
-    function solve(lim) {
-      if (!lim) return null;
-      most = lim.most;
-      inkMax = lim.inkMax;
-      return attempt(false, HEAD_MIN) || attempt(true, HEAD_MIN) || attempt(true, 0.5);
-    }
-    // The first set of limits that reaches the floor wins; failing that,
-    // whichever gives the biggest words. Presets only ever use keepColumn.
-    var tries = refW < UNIT_H * REF_ASPECT - 1e-9 ? [keepColumn, fitWidth, fitTall] : [keepColumn || fitWidth], d = null;
-    for (var t = 0; t < tries.length; t++) {
-      var got = solve(tries[t]);
+    // Inside the middle track first. Only on a custom frame narrower than
+    // 4:5, and only if that cannot reach the floor, may the plate cover the
+    // outer tracks too: on the presets it never blanks the art. The first
+    // to reach the floor wins, failing that whichever gives bigger words.
+    var d = null;
+    (ref.tall ? [false, true] : [false]).forEach(function (t) {
+      if (d && d.size >= HEAD_FLOOR) return;
+      tall = t;
+      var got = attempt(false, HEAD_MIN) || attempt(true, HEAD_MIN) || attempt(true, 0.5);
       if (got && (!d || got.size > d.size)) d = got;
-      if (d && d.size >= HEAD_FLOOR) break;
-    }
+    });
     if (!d) {
       // A custom frame so narrow that no plate can snap inside it: one line
       // at HEAD_MIN on a plate grown out to the next gaps, wherever they are.
@@ -638,7 +695,7 @@
     if (!inp.text) return out;
 
     // The headline: set once in design units, scaled by s.
-    var D = designText(seed, inp.headline, Math.min(UNIT_H * REF_ASPECT, W * UNIT_H / H), M);
+    var D = designText(seed, inp.headline, reference(W, H), M);
     var cx = A.cx, cy = A.cy, size = D.size * s, lines = D.lines.map(function (l) { return { t: l.t, e: l.e, words: l.words }; });
 
     // Centre the words at this pixel size. Across: each line's drawn ink on
@@ -834,10 +891,19 @@
      published: its licence reserves the name "Plex", so we do not re-encode
      it ourselves. vercel.json serves fonts/ with a one-year immutable
      cache, so to change a font, give the file a new name. */
+  // fonts/ beside this script, wherever it is served from: /fonts/ on the
+  // site, and the artifact's own fonts/ folder in Tahi's playground copy.
+  var FONT_DIR = (function () {
+    try {
+      var src = typeof document !== 'undefined' && document.currentScript && document.currentScript.src;
+      if (src) return new URL('fonts/', src).href;
+    } catch (e) {}
+    return '/fonts/';
+  })();
   var FONT_FILES = [
-    { family: 'Unblocked Serif', style: 'normal', url: '/fonts/InstrumentSerif-Regular.woff2' },
-    { family: 'Unblocked Serif', style: 'italic', url: '/fonts/InstrumentSerif-Italic.woff2' },
-    { family: 'Unblocked Mono', style: 'normal', url: '/fonts/IBMPlexMono-Regular.ttf' }
+    { family: 'Unblocked Serif', style: 'normal', url: FONT_DIR + 'InstrumentSerif-Regular.woff2' },
+    { family: 'Unblocked Serif', style: 'italic', url: FONT_DIR + 'InstrumentSerif-Italic.woff2' },
+    { family: 'Unblocked Mono', style: 'normal', url: FONT_DIR + 'IBMPlexMono-Regular.ttf' }
   ];
   var fontsLoading = null;
   // Registers the three faces once and resolves when they are ready. If
@@ -859,6 +925,7 @@
   var api = {
     PRESETS: PRESETS, GROUNDS: GROUNDS, GROUND_KEYS: GROUND_KEYS, MIN_SIDE: MIN_SIDE, MAX_SIDE: MAX_SIDE,
     HEAD_MAX: HEAD_MAX, HEAD_FLOOR: HEAD_FLOOR, HEAD_MIN: HEAD_MIN, REF_ASPECT: REF_ASPECT,
+    LANDSCAPE_ASPECT: LANDSCAPE_ASPECT, LANDSCAPE_FROM: LANDSCAPE_FROM, reference: reference,
     seedOf: seedOf, lettersOf: lettersOf, headlineWords: headlineWords, art: art, layout: layout,
     draw: draw, measurer: measurer, colours: colours, contrast: contrast, loadFonts: loadFonts, FACES: FACES,
     // For the tests: the plate geometry's building blocks.

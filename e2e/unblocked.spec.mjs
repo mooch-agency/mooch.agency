@@ -34,11 +34,12 @@ const FULL = !!process.env.UNBLOCKED_MATRIX;
 const V1_BASE = '9d12f356eef66acbb6f43b6a7f32f4516cecbba9';
 
 const ALL_SIZES = {
-  linkedin: [1920, 1080], substack: [1456, 1048], x: [2000, 800], square: [1080, 1080], instagram: [1080, 1350],
+  linkedin: [1920, 1080], substack: [1456, 816], x: [2000, 800], square: [1080, 1080], instagram: [1080, 1350],
   'tiny-square': [320, 320], 'wide-strip': [4000, 320], 'tall-strip': [320, 4000], story: [1080, 1920],
   ultrawide: [2560, 1080], odd: [1201, 631], 'three-to-one': [3000, 1000],
 };
 const PRESETS = ['linkedin', 'substack', 'x', 'square', 'instagram'];
+const BESIDE = ['linkedin', 'substack', 'x'];
 const SIZES = FULL ? ALL_SIZES : Object.fromEntries(PRESETS.map((k) => [k, ALL_SIZES[k]]));
 
 const FOURTEEN = 'The quiet case for deciding slowly and shipping fast when everyone else is rushing';
@@ -141,11 +142,13 @@ function kit() {
     out.cut = cut;
     out.orphan = T.lines.length > 1 && T.lines[T.lines.length - 1].words < 2;
 
-    // Overlay: text off vs on, identical outside every plate (1px of AA allowed at the edge).
+    // Overlay: text off vs on, identical outside every plate. 2px are left
+    // at a plate's edge: its antialiasing (ground over ground) can round a
+    // pixel just past a fractional edge by one level.
     const zones = [T.plate].concat(T.chips);
     let outside = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      if (zones.some((z) => inside(x, y, z, 1))) continue;
+      if (zones.some((z) => inside(x, y, z, 2))) continue;
       const i = (y * W + x) * 4;
       if (art.d[i] !== full.d[i] || art.d[i + 1] !== full.d[i + 1] || art.d[i + 2] !== full.d[i + 2]) outside++;
     }
@@ -274,12 +277,14 @@ function kit() {
     }
     return { pixels: n, max, w: a.w, h: a.h };
   }
-  // One design everywhere, with the words on: at the same height, a preset
-  // is the centre crop of the narrowest preset shape (4:5), words, plate
-  // and all. Only the corner chips differ, since they follow the corners.
+  // One design per family, with the words on: at the same height, a preset
+  // is the centre crop of its family's narrowest shape (4:5 for Square and
+  // Instagram, 16:9 for LinkedIn, Substack and X), words, plate and all.
+  // Only the corner chips differ, since they follow the corners.
   async function cropText(W, H, headline, label) {
     await fonts();
-    let Wr = Math.ceil(H * B.REF_ASPECT);
+    // The narrowest frame in this frame's family: 4:5 or 16:9.
+    let Wr = Math.ceil(H * B.reference(W, H).aspect);
     if (Wr % 2 !== W % 2) Wr++;
     const off = (W - Wr) / 2;
     const La = B.layout({ headline, label, W, H, ground: 'seed', text: true }, M), Lr = B.layout({ headline, label, W: Wr, H, ground: 'seed', text: true }, M);
@@ -305,7 +310,7 @@ function kit() {
     const T = B.layout(inp, M).text, hw = B.headlineWords(inp.headline, false), ws = hw.words, N = ws.length;
     const lineW = (a, b) => M.width(ws.slice(a, b === N ? N - 1 : b).join(' ') + (b === N && b - 1 > a ? ' ' : ''), B.FACES[0]) +
       (b === N ? M.width(ws[N - 1] + hw.stop, B.FACES[1]) : 0);
-    const refW = Math.min(540 * B.REF_ASPECT, inp.W * 540 / inp.H);
+    const refW = B.reference(inp.W, inp.H).refW;
     let zFit = 0;
     for (let n = 1; n <= Math.min(5, N); n++) {
       let best = Infinity;
@@ -324,6 +329,30 @@ function kit() {
     }
     return { units: T.units, need: Math.min(B.HEAD_FLOOR, 0.5 * Math.min(B.HEAD_MAX, zFit)), zFit, lines: T.lines.map((l) => l.t + l.e) };
   }
+  // Glyphs sit where the font's own kerning puts them: the banner's first
+  // line, roman part, against the same text drawn with one fillText in the
+  // same face, size, spacing and start. Compares where each run of ink
+  // starts along several rows of the x-height; returns the largest shift.
+  async function kerning(headline, W, H) {
+    await fonts();
+    const L = B.layout({ headline, label: '', W, H, ground: 'white', text: true }, M), T = L.text, ln = T.lines[0];
+    const g = document.createElement('canvas'); g.width = W; g.height = H;
+    B.draw(g.getContext('2d', { willReadFrequently: true }), Object.assign({}, L, { colours: { bg: 'rgba(0,0,0,0)', mark: 'rgba(0,0,0,0)', head: BLACKC, chip: 'rgba(0,0,0,0)' } }), {});
+    const r = document.createElement('canvas'); r.width = W; r.height = H; const rx = r.getContext('2d', { willReadFrequently: true });
+    rx.font = B.FACES[0].replace(/\b100px\b/, T.size + 'px'); rx.letterSpacing = (-0.02 * T.size) + 'px'; rx.fillText(ln.t, ln.x, ln.y);
+    rx.letterSpacing = '0px';
+    const end = Math.ceil(ln.x + rx.measureText(ln.t).width - 0.02 * T.size * Array.from(ln.t).length);
+    let worst = 0, runs = 0;
+    for (const f of [0.1, 0.2, 0.3, 0.4]) {
+      const y = Math.round(ln.y - T.size * f), x0 = Math.max(0, Math.floor(ln.x)), w = end - x0;
+      const starts = (cv) => { const d = cv.getContext('2d').getImageData(x0, y, w, 1).data, xs = []; let on = false; for (let x = 0; x < w; x++) { const a = d[x * 4 + 3] > 128; if (a && !on) xs.push(x); on = a; } return xs; };
+      const a = starts(g), c = starts(r);
+      if (a.length !== c.length) return { worst: Infinity, runs: a.length + ' vs ' + c.length, line: ln.t };
+      runs += a.length;
+      for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i] - c[i]));
+    }
+    return { worst, runs, line: ln.t };
+  }
   async function pngHash(inp, scale) {
     await fonts();
     const r = render(B.layout(inp, M), { scale });
@@ -331,7 +360,7 @@ function kit() {
     const h = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
     return Array.from(new Uint8Array(h)).map((b) => b.toString(16).padStart(2, '0')).join('');
   }
-  window.__ub = { analyse, crop, cropText, doubled, fairSize, pngHash };
+  window.__ub = { analyse, crop, cropText, doubled, fairSize, kerning, pngHash };
 }
 
 const report = [];
@@ -366,18 +395,25 @@ test.describe('unblocked v2 matrix', () => {
         expect.soft(Math.abs(r.centre.dy), where(r) + ' centre down').toBeLessThanOrEqual(DOWN.centre);
         expect.soft(r.textOutsidePlates, where(r) + ' text off vs on').toBe(0);
         expect.soft(r.chipTextOut, where(r) + ' chip words inside the frame').toBe(0);
-        // On the presets a dot is always visible either side, above and
-        // below (the 4:5 reference guarantees it), so a gap that cannot be
-        // measured there is a failure, not a skip.
-        if (PRESETS.includes(name)) {
-          expect.soft(r.gapX, where(r) + ' no dot to measure to, across').not.toBeNull();
-          expect.soft(r.gapY, where(r) + ' no dot to measure to, down').not.toBeNull();
+        // Above and below, a dot is always visible on the presets, so a gap
+        // that cannot be measured there is a failure, not a skip. Across, on
+        // the landscape presets: their family keeps a whole dot column of
+        // the middle row visible either side (Tahi, 7 Dec: "keep the dots").
+        // On Square and Instagram a wide headline's plate may cover the
+        // middle row, which is what gives it its air.
+        if (PRESETS.includes(name)) expect.soft(r.gapY, where(r) + ' no dot to measure to, down').not.toBeNull();
+        if (BESIDE.includes(name)) expect.soft(r.gapX, where(r) + ' no dot to measure to, across').not.toBeNull();
+        // The words breathe: the dots beside them are no nearer than the
+        // dots above and below (2px for antialiasing on both measurements).
+        if (r.gapX && r.gapY) {
+          expect.soft(Math.min(r.gapX.left, r.gapX.right), where(r) + ` side air ${JSON.stringify(r.gapX)} below the air down ${JSON.stringify(r.gapY)}`)
+            .toBeGreaterThanOrEqual(Math.max(r.gapY.above, r.gapY.below) - 2);
         }
         if (r.gapX) expect.soft(Math.abs(r.gapX.left - r.gapX.right), where(r) + ` gap across ${JSON.stringify(r.gapX)}`).toBeLessThanOrEqual(1);
         if (r.gapY) expect.soft(Math.abs(r.gapY.above - r.gapY.below), where(r) + ` gap down ${JSON.stringify(r.gapY)}`).toBeLessThanOrEqual(DOWN.gap);
       }
       if (PRESETS.includes(name)) {
-        expect(rows.filter((r) => r.gapX).length, `${name}: cases measurable across`).toBe(MATRIX_HEADLINES.length);
+        if (BESIDE.includes(name)) expect(rows.filter((r) => r.gapX).length, `${name}: cases measurable across`).toBe(MATRIX_HEADLINES.length);
         expect(rows.filter((r) => r.gapY).length, `${name}: cases measurable down`).toBe(MATRIX_HEADLINES.length);
       }
       const worst = (f) => Math.max(0, ...rows.map(f).filter((v) => v != null));
@@ -399,13 +435,26 @@ test.describe('unblocked v2 matrix', () => {
     }
   });
 
+  test("glyphs keep the font's kerning (the pinched ee after a capital W)", async ({ page }) => {
+    // Tahi, 7 Dec: "why are the es like this. When I dont have a capital W
+    // they look normal". Each kern landed one glyph late; W to e is -6.2% em.
+    await open(page);
+    await page.evaluate(kit);
+    for (const h of ['Last Week in AI #021', 'Last week in AI #021', 'AVAILABLE TODAY now', 'Yes, To Water We go', 'Wave after wave']) {
+      for (const [W, H] of [[1920, 1080], [1080, 1350]]) {
+        const r = await page.evaluate(([t, w, hh]) => window.__ub.kerning(t, w, hh), [h, W, H]);
+        expect.soft(r.worst, `${W}x${H} "${r.line}": glyph starts off by up to ${r.worst}px over ${r.runs} runs`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
   test('every ground, text on and off, every label', async ({ page }) => {
     test.setTimeout(120_000);
     await open(page);
     await page.evaluate(kit);
     for (const ground of GROUNDS) {
       for (const label of LABELS) {
-        const r = await page.evaluate((x) => window.__ub.analyse(x), { headline: 'Decide slow', label, W: 1456, H: 1048, ground, text: true });
+        const r = await page.evaluate((x) => window.__ub.analyse(x), { headline: 'Decide slow', label, W: 1456, H: 816, ground, text: true });
         expect.soft(r.cut, `${ground} "${label}" cut`).toBe(0);
         expect.soft(r.contrast, `${ground} "${label}" contrast`).toBeGreaterThanOrEqual(4.5);
         expect.soft(r.textOutsidePlates, `${ground} "${label}" text off vs on`).toBe(0);
@@ -426,7 +475,7 @@ test.describe('unblocked v2 matrix', () => {
     }
   });
 
-  test('one design with the words on: each preset is the centre crop of the 4:5 reference', async ({ page }) => {
+  test('one design per family with the words on: each preset is the centre crop of its family reference (4:5 or 16:9)', async ({ page }) => {
     test.setTimeout(180_000);
     await open(page);
     await page.evaluate(kit);
