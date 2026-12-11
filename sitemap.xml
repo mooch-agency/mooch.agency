@@ -86,6 +86,11 @@
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://mooch.agency/work</loc>
+    <lastmod>2026-12-10</lastmod>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://mooch.agency/privacy</loc>
     <lastmod>2026-09-25</lastmod>
     <priority>0.3</priority>

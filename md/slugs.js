@@ -17,5 +17,6 @@ export default [
   "prompts/which-artifact",
   "say-less",
   "unblocked",
+  "work",
   "zksync"
 ];

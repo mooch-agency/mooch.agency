@@ -135,6 +135,15 @@ card privacy \
   --domain "mooch.agency/privacy" \
   --scale 1.45
 
+# The full list of our own builds. Title and subtitle are the page's own h1 and
+# lead (minus its last sentence), so the card and the page agree.
+card work \
+  --eyebrow "Products & Playthings" \
+  --title "Everything we've *built.*" \
+  --subtitle "Products we ship, prompts you can steal,\nthings we built for fun." \
+  --domain "mooch.agency/work" \
+  --scale 1.0
+
 echo "Measures"
 
 # Subtitle is the board's own lede, minus the chain count: the card outlives a

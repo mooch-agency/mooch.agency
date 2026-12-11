@@ -23,6 +23,10 @@ Every page here is also available as Markdown: request it with `Accept: text/mar
 - [Ethereum UX](https://mooch.agency/ethereum): UX teardown of Ethereum wallet interactions, scoring clarity and confidence at every step.
 - [EthUX.design](https://mooch.agency/ethux): Contributing to Ethereum UX for humans and AI agents. We contributed plain-language guidance to EthUX.design, an open project that teaches AI agents web3 UX best practice, in two merged pull requests. In a 27-run blind test, runs missing the plain word fell from 7 of 9 without guidance to 3 of 9 with the existing guidance and 1 of 9 after our changes.
 
+## Everything we've built
+
+- [Everything we've built](https://mooch.agency/work): The full list of Mooch's own products, prompts and playthings, each linking to the thing itself. The six on the homepage come first. Client work is not listed here; see Case studies.
+
 ## Measures
 
 - [AXBeat](https://mooch.agency/axbeat): The top 22 Ethereum Layer 2 rollups ranked on agent experience, website and docs scored separately. Each host scores on how many of Cloudflare's 16 scored agent-readiness checks it passes, republished unaltered, re-scanned weekly.
@@ -32,7 +36,6 @@ Every page here is also available as Markdown: request it with `Accept: text/mar
 
 - [Monitoring the Situation](https://mts.mooch.agency): Email alerts for free mints, allowlists and airdrops offered to holders of CryptoPunks and Credits, found on X and checked by hand. $5/month per collection. Its own [llms.txt](https://mts.mooch.agency/llms.txt).
 - [toneofvoice.app](https://toneofvoice.app): Generate professional tone of voice guidelines.
-- [fortress](https://usefortress.vercel.app): Run a full content audit on your website. Private alpha.
 - [highway](https://joinhighway.vercel.app): Automate SEO-optimised articles on your site. Waitlist.
 
 ## Prompts
@@ -41,7 +44,6 @@ Every page here is also available as Markdown: request it with `Accept: text/mar
 - [/soundlikeme](https://mooch.agency/prompts/soundlikeme): A prompt to make AI write in your voice. People get it on Substack, free when they subscribe to our newsletter. Agents can read it as a skill: [SKILL.md](https://mooch.agency/.well-known/agent-skills/soundlikeme/SKILL.md).
 - [/deslop](https://mooch.agency/prompts/deslop): A prompt to remove the red flags of AI writing. People get it on Substack, free when they subscribe to our newsletter. Agents can read it as a skill: [SKILL.md](https://mooch.agency/.well-known/agent-skills/deslop/SKILL.md).
 - [/which-artifact](https://mooch.agency/prompts/which-artifact): A prompt and Claude skill to decide which Claude artifacts your team should build, then build the first one. People get it on Substack, free when they subscribe to our newsletter. Agents can read it as a skill: [SKILL.md](https://mooch.agency/.well-known/agent-skills/which-artifact/SKILL.md).
-- [/revolut-account-migration](https://www.notion.so/tahi/revolut-account-migration-dcdc2afa0c0940e289aca3761dc6b638): A prompt to help you close your Revolut account and open a new local one, with less headache.
 
 ## Legal
 
@@ -54,6 +56,4 @@ Every page here is also available as Markdown: request it with `Accept: text/mar
 - [sassgpt](https://sassgpt.vercel.app): ChatGPT clone where the models have attitude.
 - [gravity](https://gravity-v0.vercel.app): Clone of v0.dev that roasts your app ideas.
 - [egotrip](https://egotrip.vercel.app): A snobby AI travel agent who finds the sunniest cities near you.
-- [onlyfans](https://onlyfans-gpu.vercel.app): Pre-loved GPU marketplace for discerning buyers. Mockup.
-- [alibi](https://alibi-saas.vercel.app): Client dispute app channelling a legal drama. Mockup.
 - [write like paul graham](https://mooch.agency/paulgraham): Paste your writing, get it back in Paul Graham's voice. Built from 208 of his essays.
