@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
-<meta name="description" content="AXBeat ranks the top 22 Layer 2 rollups on how easily an AI agent can read their website and docs, using Cloudflare's agent-readiness scan.">
+<meta name="description" content="AXBeat ranks the top 22 Layer 2s on how easily an AI agent can read their website and docs, using Cloudflare's agent-readiness scan.">
 <!-- Canonical, and the reason this page is the only AXBeat there is. If a short
      AXBeat domain is ever bought it becomes a permanent redirect here, never a
      second copy of the board: two hosts would split the links and hand search a
@@ -16,14 +16,14 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mooch.agency/axbeat">
 <meta property="og:title" content="AXBeat: agent experience for the top L2s | Mooch">
-<meta property="og:description" content="AXBeat ranks the top 22 Layer 2 rollups on how easily an AI agent can read their website and docs, using Cloudflare's agent-readiness scan.">
+<meta property="og:description" content="AXBeat ranks the top 22 Layer 2s on how easily an AI agent can read their website and docs, using Cloudflare's agent-readiness scan.">
 <meta property="og:image" content="https://mooch.agency/og-axbeat.png?v=1e17d298">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="How agent friendly is your Layer 2? Ethereum L2s ranked by how well agents can read their website and docs.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="AXBeat: agent experience for the top L2s | Mooch">
-<meta name="twitter:description" content="AXBeat ranks the top 22 Layer 2 rollups on how easily an AI agent can read their website and docs, using Cloudflare's agent-readiness scan.">
+<meta name="twitter:description" content="AXBeat ranks the top 22 Layer 2s on how easily an AI agent can read their website and docs, using Cloudflare's agent-readiness scan.">
 <meta name="twitter:image" content="https://mooch.agency/og-axbeat.png?v=1e17d298">
 <meta name="twitter:image:alt" content="How agent friendly is your Layer 2? Ethereum L2s ranked by how well agents can read their website and docs.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -303,6 +303,16 @@ table.board tr.row { transition:background var(--t-deliver) var(--ease-deliver);
 table.board tr { scroll-margin-top:24px; }
 table.board tr.row:hover { background:var(--surface); }
 table.board tr.row.dim { opacity:.34; }
+/* Archived chains (frozen by the bake in scripts/axbeat-data.mjs): ETHBEAT
+   archived them, so they sit under the ranked rows, unranked and greyed, with
+   the last scores published for them. Grey is the logo and bars losing their
+   colour plus the muted ink, not a new colour. They do not open. */
+table.board tr.archived { color:var(--muted); }
+table.board tr.archived .brand { font-weight:400; }
+table.board tr.archived .chainlogo,
+table.board tr.archived .barmeter { filter:grayscale(1); opacity:.5; }
+.archtag { margin-left:8px; font-family:var(--mono); font-size:9.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted-small); }
+.archnote { font-size:12px; color:var(--muted-small); margin-top:8px; }
 table.board tr.row.hit { background:var(--hi); box-shadow:inset 3px 0 0 var(--claude); }
 /* The whole row is the hit target. The chevron stays the real button, so the
    row keeps its table semantics and the control keeps its aria state; a click
@@ -804,7 +814,7 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 <p class="caveat"><a href="https://moochagency.substack.com/p/ax-ux-for-the-other-half-of-the-web" rel="noopener">What is AX?</a> Our essay on agent experience, and why we built AXBeat.</p>
 </div>
 <div class="tablewrap"><table class="board">
-<caption class="sr">The top 22 Layer 2 rollups by value secured, with how many of Cloudflare's scored agent-readiness checks each passed for their website and their docs, scanned 7 December 2026.</caption>
+<caption class="sr">The top 22 Layer 2s by value secured, with how many of Cloudflare's scored agent-readiness checks each passed for their website and their docs, scanned 7 December 2026.</caption>
 <thead><tr><th scope="col">#</th><th scope="col">Chain</th><th scope="col">Website score</th><th scope="col">Docs score</th></tr></thead>
 <tbody>
 <tr id="aztec"><td class="rank">1</td><td><span class="chainname"><img class="chainlogo" src="/axbeat-logos/aztecnetwork.png" alt="" width="20" height="20" loading="lazy"><span class="brand">Aztec</span></span><span class="brandurl">aztec.network</span></td><td><span class="snum">13/18</span> Agent-Integrated</td><td><span class="snum">6/18</span> Agent-Readable</td></tr>
@@ -1245,6 +1255,11 @@ function hero(o) {
         "TBD. Built on is whatever Cloudflare’s technology detection names, and it misses some " +
         "sites, so Not detected is a gap in the scan. From the 7 Dec 2026 scan, scores are out of " +
         "18 checks, up from 17, because Cloudflare added Search for Agents.</p>" +
+      /* The entry rule, and what happens when ETHBEAT changes a chain. Added
+         12 Dec 2026 with Lens in and Ethscriptions archived. */
+      "<p>The board is the Layer 2s ETHBEAT (formerly L2Beat) listed as rollups when we set it up in " +
+        "September 2026, plus rollups it has added since. A chain it moves to another category stays on, " +
+        "because we rank L2s. A chain it archives stays here greyed, with the last scores we published.</p>" +
       /* The dated sentence above marks a change in Cloudflare's scored total,
          so a reader comparing a score with an older screenshot knows why the
          denominator moved. The figure itself is never hardcoded anywhere else:
@@ -1371,7 +1386,29 @@ function renderA(view) {
         '<div class="detpad" data-panel="' + id + '"></div>' +
         "</div></div></td></tr>";
     }).join("") +
+    (DATA.archived || []).map(function (r) {
+      var v = r[view];
+      /* No panel and no rank: the checks behind these counts are not baked,
+         only the counts themselves (frozen at bake). Still a tr.row, so the
+         find filter reaches it, but never [data-open]. */
+      return '<tr class="row archived" id="' + esc(r.slug) + '" data-name="' + esc(r.name.toLowerCase()) + '">' +
+        '<td class="rank"></td>' +
+        "<td><span class='chainname'><img class='chainlogo' src='" + esc(r.logo) + "' alt='' width='20' height='20' loading='lazy'>" +
+          "<span class='brand'>" + esc(r.name) + "</span><span class='archtag'>Archived</span></span>" +
+          "<span class='onsm rowmeta'><span class='brandurl'>" + esc(v.url) + "</span></span></td>" +
+        '<td class="opt urlcell"><span class="brandurl">' + esc(v.url) + "</span></td>" +
+        '<td class="opt platcell"></td><td class="opt aicell"></td>' +
+        '<td><span class="score">' + bars(v.found, v.total) +
+          '<span class="snum">' + v.found + "/" + v.total + "</span>" +
+          '<span class="sr">, archived, last scored ' + v.found + " of " + v.total + "</span></span></td>" +
+      "</tr>";
+    }).join("") +
     "</tbody></table></div>" +
+    (DATA.archived || []).map(function (r) {
+      return '<p class="archnote">' + esc(r.name) + ": " + esc(r.note) + " Last scores from the " +
+        new Date(r.scannedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) +
+        " scan.</p>";
+    }).join("") +
     '<div class="empty" data-role="empty" hidden><p>No chain on the board matches that.</p></div>' +
     /* Under the board rather than in "How it works": the reader who has just
        scanned all 22 rows and not found their chain is the one to ask. */
@@ -1682,6 +1719,9 @@ function openFromHash() {
   var slug;
   try { slug = decodeURIComponent(location.hash.slice(1)).toLowerCase(); } catch (e) { return; }
   var tr = slug && document.getElementById(slug);
+  /* An archived row (see renderA) has nothing to open, but a link sent for
+     it before it was archived should still land on it. */
+  if (tr && tr.matches("#p-a tr.archived")) { tr.scrollIntoView({ block: "start", behavior: "instant" }); return; }
   if (!tr || !tr.matches("#p-a tr.row[data-open]")) return;
   if (tr.getAttribute("aria-expanded") !== "true") toggleRow(tr, "link");
   /* Skip this row's scroll reveal (motion.js's .rise, still 16px low and

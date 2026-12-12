@@ -22,7 +22,11 @@
     "Keyed by the `brand` in ax-audit's targets file. A brand in the scan with no",
     "entry here ships under its own name with no note, which is the common case.",
     "scripts/axbeat-data.mjs fails the build if an entry here matches no brand in",
-    "the scan, so a rename upstream cannot leave a stale note behind."
+    "the scan, so a rename upstream cannot leave a stale note behind.",
+    "",
+    "  archived  { on, note }: the chain has left the scan because ETHBEAT archived",
+    "        it. Its row stays under the board, greyed, with the last published",
+    "        scores, frozen by the bake (see archivedFrom in axbeat-data.mjs)."
   ],
   "chains": {
     "Base": { "logo": "/axbeat-logos/base.png" },
@@ -58,7 +62,17 @@
       "logo": "/axbeat-logos/cartesi-prt-honeypot-v2.png"
     },
     "Aztec": { "logo": "/axbeat-logos/aztecnetwork.png" },
-    "Ethscriptions": { "logo": "/axbeat-logos/ethscriptions.png" }
+    "Lens": {
+      "note": "Lens became a rollup on 10 Nov 2026, when it moved its data from Avail to Ethereum. Its docs live at lens.xyz/docs, on the same host as its website.",
+      "logo": "/axbeat-logos/lens.png"
+    },
+    "Ethscriptions": {
+      "logo": "/axbeat-logos/ethscriptions.png",
+      "archived": {
+        "on": "2026-12-12",
+        "note": "Archived on 12 Dec 2026, following ETHBEAT’s lead, as it is no longer maintained."
+      }
+    }
   },
   "notChecked": []
 }
