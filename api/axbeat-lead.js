@@ -37,6 +37,12 @@
 //   AUDIT_LEADS_DS_ID   data source id of the Inbound Audit Leads DB
 //   NATALIE_USER_ID     Notion user id set as Reviewer on every new row
 //   AXBEAT_LEADS_KILL   optional "1" kill switch -> 503
+//   RESEND_API_KEY, LEADS_ALERT_TO   the alert email, see api/_alert.js
+//
+// Every stored lead is also emailed to us with the lead in it (api/_alert.js),
+// because the Notion token once died silently for three months. The visitor
+// hears "sent" if either Notion or the email took it, and "store" failure
+// only if both failed, since only then is the lead actually lost.
 
 const Mailchecker = require("mailchecker");
 const {
@@ -47,6 +53,7 @@ const {
   hasMailExchanger,
 } = require("./_guard.js");
 const { notion, findLeadByAuditId, isNotionTimeout } = require("./_notion.js");
+const { sendAlert } = require("./_alert.js");
 
 const NATALIE_USER_ID =
   process.env.NATALIE_USER_ID || "da15afb0-5f18-4139-82d2-721813c71ba3";
@@ -156,6 +163,25 @@ async function createLeadRow({ email, domain, leadId }) {
   });
 }
 
+// The alert carries the whole lead, so it is a copy, not just a ping: if
+// Notion failed, this email is the only record and says so in the subject.
+function leadAlert({ email, leadId, notionError }) {
+  const saved = !notionError;
+  return {
+    subject: saved
+      ? `AXBeat lead: ${email}`
+      : `AXBeat lead NOT SAVED to Notion: ${email}`,
+    text: [
+      `Email: ${email}`,
+      `Lead id: ${leadId}`,
+      `Received: ${new Date().toISOString()}`,
+      saved
+        ? "Notion: saved to Inbound Audit Leads (Source: AXBeat)."
+        : `Notion: FAILED (${(notionError && notionError.message) || "unknown"}). This email is the only copy. Add it to Inbound Audit Leads by hand.`,
+    ].join("\n"),
+  };
+}
+
 // A short, opaque id that threads the lead through to the report we send back.
 function makeLeadId() {
   return `axb_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -198,17 +224,13 @@ const handler = async (req, res) => {
   admit.commitRate();
   if (domainOrGlobalLimited(domain)) return res.status(429).json({ ok: false, error: "rate" });
 
-  if (!process.env.NOTION_TOKEN) {
-    console.error("axbeat-lead: NOTION_TOKEN is not set");
-    return res.status(500).json({ ok: false, error: "store" });
-  }
-
   const key = clientKey(body);
   const leadId = key ? `axb_${key}` : makeLeadId();
 
-  // A keyed retry finds the row its first attempt created. The lookup fails
-  // open to a create: a rare duplicate at manual review beats a lost lead.
-  if (key) {
+  // A keyed retry finds the row its first attempt created, and answers
+  // without a second row or a second alert. The lookup fails open to a
+  // create: a rare duplicate at manual review beats a lost lead.
+  if (key && process.env.NOTION_TOKEN) {
     try {
       const existing = await deps.findLeadByAuditId(DATA_SOURCE_ID, leadId);
       if (existing) return res.status(200).json({ ok: true, leadId });
@@ -217,11 +239,26 @@ const handler = async (req, res) => {
     }
   }
 
+  // Notion first, then the alert, which says whether Notion took it. Either
+  // one landing means the lead is safe; only both failing is a lost lead.
+  let notionError = null;
   try {
+    if (!process.env.NOTION_TOKEN) throw new Error("NOTION_TOKEN is not set");
     await createLeadRow({ email, domain, leadId });
   } catch (e) {
+    notionError = e;
     console.error("axbeat-lead: Notion write failed", e && e.message);
-    const status = isNotionTimeout(e) ? 504 : 502;
+  }
+
+  let alerted = false;
+  try {
+    alerted = await deps.sendAlert(leadAlert({ email, leadId, notionError }));
+  } catch (e) {
+    console.error("axbeat-lead: alert email failed", e && e.message);
+  }
+
+  if (notionError && !alerted) {
+    const status = isNotionTimeout(notionError) ? 504 : 502;
     return res.status(status).json({ ok: false, error: "store" });
   }
 
@@ -233,7 +270,9 @@ const deps = {
   hasMailExchanger,
   notion,
   findLeadByAuditId,
+  sendAlert,
 };
 
 module.exports = handler;
 module.exports.deps = deps;
+module.exports.DATA_SOURCE_ID = DATA_SOURCE_ID;

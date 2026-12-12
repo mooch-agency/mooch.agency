@@ -310,6 +310,14 @@ dropped 17 Sep 2026: the board is public, so gating on it added nothing); its
 guards are local-part syntax, Mailchecker's disposable blocklist, an MX lookup
 that fails open on timeout, and per-domain plus global rate limits.
 
+Every AXBeat lead is also **emailed to us as it lands** (`api/_alert.js`, Resend,
+the key the audit batch already uses; recipients in `LEADS_ALERT_TO`), with the
+lead in the body, so a Notion failure can't lose one: the subject says NOT SAVED
+and the email is the record. Added 12 Dec 2026 after the Notion token sat dead
+from about August to 9 Nov and every lead in between vanished. A daily Vercel
+cron (`api/axbeat-health.js`, needs `CRON_SECRET`) checks the Notion token and
+the Resend key and emails us only when one is broken.
+
 ## Credit Cards index (`/creditcards`)
 
 Capped at the first 50 projects we came across: a showcase, not a daily feed.

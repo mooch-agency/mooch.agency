@@ -50,10 +50,14 @@
       ]
     }
   ],
+  "crons": [
+    { "path": "/api/axbeat-health", "schedule": "0 8 * * *" }
+  ],
   "functions": {
     "api/rewrite.js": { "includeFiles": "api/pg-system.md" },
     "api/say-less.js": { "maxDuration": 60 },
     "api/deslop.js": { "includeFiles": "api/deslop-prompt.md", "maxDuration": 120 },
-    "api/axbeat-lead.js": { "maxDuration": 15 }
+    "api/axbeat-lead.js": { "maxDuration": 25 },
+    "api/axbeat-health.js": { "maxDuration": 25 }
   }
 }
