@@ -289,6 +289,17 @@ date under the board. Rules:
   disagree with previous checks found, duplicate ranks, or the page's `sorted()`
   drifting from the bake's `ranked()`.
 
+**Entry list and archiving (added 12 Dec 2026).** The board is the L2s
+L2Beat (now ETHBEAT, ethbeat.org) listed as rollups on 8 Sep 2026, plus rollups
+it adds later (Lens, 12 Dec, rank 22: a newcomer goes last on the tie-break so
+no locked chain moves). A chain ETHBEAT moves to another category but still
+lists stays (BOB, now in Others): we rank L2s. A chain ETHBEAT archives leaves
+ax-audit's targets and is marked `archived: { on, note }` in
+`scripts/axbeat-chains.json`; the bake freezes its last published row off the
+page into `data.archived`, shown greyed and unranked under the board, so its
+`/axbeat#<slug>` link still lands (Ethscriptions, 12 Dec). Never type an
+archived row's numbers in.
+
 Display copy carrying a chain's name or a reader-facing caveat lives in
 `scripts/axbeat-chains.json`, keyed by the brand in ax-audit's targets file.
 Nothing there can change a score.

@@ -635,9 +635,57 @@ function movesFrom(data, prevData) {
 }
 
 // ---------------------------------------------------------------------------
+// Archived chains (added 12 Dec 2026, Ethscriptions).
+//
+// The board follows L2Beat (renamed ETHBEAT): when it archives a chain, so do
+// we. The chain leaves ax-audit's targets, so it is no longer scanned, but its
+// row stays on the page, greyed, unranked, under the board, with the last
+// scores we published for it. Links already sent to /axbeat#<slug> still land.
+//
+// Those scores are never typed in. The first bake after a chain is archived
+// freezes its row off the board being replaced (the page as readers last saw
+// it); every later bake carries the frozen row forward unchanged. A chain
+// marked archived that is on neither board stops the build rather than ship
+// a row with numbers from nowhere.
+//
+// Marked in scripts/axbeat-chains.json as
+//   "archived": { "on": "YYYY-MM-DD", "note": "why, for a reader" }
+// Baked as data.archived[]: { name, slug, logo, on, note, scannedAt, site, docs },
+// each view { url, found, total, levelName }, counted by scoredCount().
+// ---------------------------------------------------------------------------
+function frozenView(v) {
+  const { found, total } = scoredCount(v);
+  return { url: v.url, found, total, levelName: v.levelName || LEVEL_NAME[v.level] };
+}
+
+function archivedFrom(entries, prevData) {
+  return entries.map((e) => {
+    const name = e.name || e.brand;
+    const slug = slugFrom(name);
+    const a = e.archived;
+    if (!a || !/^\d{4}-\d{2}-\d{2}$/.test(a.on || '') || typeof a.note !== 'string' || !a.note) {
+      die(`${e.brand}: "archived" needs { on: "YYYY-MM-DD", note } in scripts/axbeat-chains.json`);
+    }
+    if (!e.logo) die(`${e.brand} has no logo in scripts/axbeat-chains.json`);
+    const kept = (prevData?.archived || []).find((r) => r.slug === slug);
+    if (kept) return { ...kept, name, logo: e.logo, on: a.on, note: a.note };
+    const last = (prevData?.rows || []).find((r) => r.slug === slug);
+    if (!last || !last.site || !last.docs) {
+      die(`${e.brand} is archived but is on neither the current board nor its archive, so there is no published row to keep`);
+    }
+    return {
+      name, slug, logo: e.logo, on: a.on, note: a.note,
+      scannedAt: last.site.scannedAt || prevData.scannedAt,
+      site: frozenView(last.site),
+      docs: frozenView(last.docs),
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Build
 // ---------------------------------------------------------------------------
-function build(scanPath) {
+function build(scanPath, prevData) {
   const scan = JSON.parse(readFileSync(scanPath, 'utf8'));
   const targets = readTargets(scanPath, scan);
   const overlay = JSON.parse(readFileSync(OVERLAY, 'utf8')).chains;
@@ -694,12 +742,22 @@ function build(scanPath) {
       };
     });
 
+  // Archived chains (see archivedFrom). One still in the scan is a mistake in
+  // one of the two repos: archiving means it has left the targets file.
+  const archivedBrands = Object.keys(overlay).filter((b) => overlay[b].archived);
+  const stillScanned = archivedBrands.filter((b) => byBrand.has(b));
+  if (stillScanned.length) {
+    die(`${stillScanned.join(', ')} archived in scripts/axbeat-chains.json but still in the scan: drop it from ax-audit's targets`);
+  }
+  const archived = archivedFrom(archivedBrands.map((b) => ({ brand: b, ...overlay[b] })), prevData);
+
   // A note left behind by an upstream rename would silently stop showing.
-  const unknown = Object.keys(overlay).filter((b) => !byBrand.has(b));
+  const unknown = Object.keys(overlay).filter((b) => !byBrand.has(b) && !overlay[b].archived);
   if (unknown.length) die(`scripts/axbeat-chains.json names brands not in the scan: ${unknown.join(', ')}`);
 
-  // Two chains on one slug would send one chain's link to the other's row.
-  const clash = slugClash(rows);
+  // Two chains on one slug would send one chain's link to the other's row,
+  // archived rows included: their links were sent too.
+  const clash = slugClash([...rows, ...archived]);
   if (clash) die(`two chains share the row link #${clash}: rename one in scripts/axbeat-chains.json`);
 
   const data = {
@@ -707,6 +765,7 @@ function build(scanPath) {
     source: 'Cloudflare URL Scanner, agent readiness scan',
     rows,
   };
+  if (archived.length) data.archived = archived;
   return data;
 }
 
@@ -790,7 +849,7 @@ function staticBoard(data) {
 <p class="caveat"><a href="https://moochagency.substack.com/p/ax-ux-for-the-other-half-of-the-web" rel="noopener">What is AX?</a> Our essay on agent experience, and why we built AXBeat.</p>
 </div>
 <div class="tablewrap"><table class="board">
-<caption class="sr">The top ${data.rows.length} Layer 2 rollups by value secured, with how many of Cloudflare's scored agent-readiness checks each passed for their website and their docs, scanned ${esc(when)}.</caption>
+<caption class="sr">The top ${data.rows.length} Layer 2s by value secured, with how many of Cloudflare's scored agent-readiness checks each passed for their website and their docs, scanned ${esc(when)}.</caption>
 <thead><tr><th scope="col">#</th><th scope="col">Chain</th><th scope="col">Website score</th><th scope="col">Docs score</th></tr></thead>
 <tbody>
 ${list.map((r, i) => {
@@ -803,8 +862,14 @@ ${list.map((r, i) => {
     `<span class="brand">${esc(r.name)}</span></span><span class="brandurl">${esc(r.site.url)}</span></td>` +
     `<td><span class="snum">${site.found}/${site.total}</span>${move(r, 'site')} ${esc(r.site.levelName || LEVEL_NAME[r.site.level])}</td>` +
     `<td><span class="snum">${docs.found}/${docs.total}</span>${move(r, 'docs')} ${esc(r.docs.levelName || LEVEL_NAME[r.docs.level])}</td></tr>`;
-}).join('\n')}
-</tbody></table></div>${data.prev ? `
+}).join('\n')}${(data.archived || []).map((r) =>
+  `\n<tr id="${esc(r.slug)}" class="archived"><td class="rank"></td>` +
+    `<td><span class="chainname"><img class="chainlogo" src="${esc(r.logo)}" alt="" width="20" height="20" loading="lazy">` +
+    `<span class="brand">${esc(r.name)}</span><span class="archtag">Archived</span></span><span class="brandurl">${esc(r.site.url)}</span></td>` +
+    `<td><span class="snum">${r.site.found}/${r.site.total}</span> ${esc(r.site.levelName)}</td>` +
+    `<td><span class="snum">${r.docs.found}/${r.docs.total}</span> ${esc(r.docs.levelName)}</td></tr>`).join('')}
+</tbody></table></div>${(data.archived || []).map((r) => `
+<p class="archnote">${esc(r.name)}: ${esc(r.note)} Last scores from the ${esc(new Date(r.scannedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))} scan.</p>`).join('')}${data.prev ? `
 <p class="movekey">▲▼ Change in rank since the ${esc(prevWhen)} scan.</p>` : ''}
 </div>`;
 }
@@ -882,6 +947,32 @@ function check() {
   }
   const clash = slugClash(data.rows || []);
   want(clash === null, `two chains share the row link #${clash}`);
+
+  // Archived rows (see archivedFrom): well formed, never also ranked, counts
+  // that a scored total could produce, and scores no newer than the board.
+  if (data.archived !== undefined) {
+    want(Array.isArray(data.archived) && data.archived.length > 0, 'archived must be a non-empty list or absent');
+    const ranked = new Set((data.rows || []).map((r) => r.slug));
+    for (const a of data.archived || []) {
+      want(typeof a.slug === 'string' && a.slug === slugFrom(a.name || ''),
+        `archived ${a.name}: row link "#${a.slug}" is not the one its name produces`);
+      want(!ranked.has(a.slug), `${a.name} is both on the board and archived`);
+      want(/^\d{4}-\d{2}-\d{2}$/.test(a.on || ''), `archived ${a.name}: "on" is not a date`);
+      want(typeof a.note === 'string' && a.note.length > 0, `archived ${a.name}: no note`);
+      want(typeof a.logo === 'string' && a.logo.length > 0, `archived ${a.name}: no logo`);
+      want(!Number.isNaN(Date.parse(a.scannedAt)) && Date.parse(a.scannedAt) <= Date.parse(data.scannedAt),
+        `archived ${a.name}: scannedAt ${a.scannedAt} is missing or after this scan`);
+      for (const view of VIEWS) {
+        const v = a[view];
+        want(v && Object.keys(v).sort().join() === 'found,levelName,total,url' &&
+          Number.isInteger(v.found) && Number.isInteger(v.total) && v.found >= 0 && v.found <= v.total &&
+          typeof v.url === 'string' && v.url.length > 0,
+          `archived ${a.name} ${view}: ${JSON.stringify(v)} is not { url, found, total, levelName }`);
+      }
+    }
+    const allClash = slugClash([...(data.rows || []), ...(data.archived || [])]);
+    want(allClash === null, `two chains share the row link #${allClash}`);
+  }
 
   // Rank moves (see movesFrom). The previous board is not in this repo's CI, so
   // the ranks cannot be re-derived; what can be asserted is that the block is
@@ -1049,7 +1140,7 @@ if (CHECK) {
   }
   const { html } = readBaked();
   const prevData = PREV_ARG ? readBaked(path.resolve(ROOT, PREV_ARG)).data : readBaked().data;
-  const data = movesFrom(build(scanPath), prevData);
+  const data = movesFrom(build(scanPath, prevData), prevData);
 
   // The static board first, so the offsets of the data block are still valid
   // when we splice it. Both are written in one pass: a page carrying a new scan
