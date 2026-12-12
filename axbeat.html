@@ -1524,8 +1524,9 @@ function wire(section) {
    State is the shared lead-form lifecycle (form-state.js) on the form's own
    data-state, and the outcome lands on whichever form the current render
    holds for the chain (liveLeadForm), never on a node a view switch detached.
-   No chain lookup on the server side (see api/axbeat-lead.js); data-chain
-   only ever rides along in analytics. */
+   The row's data-chain is posted with the email so the alert and the Notion
+   row name the chain; the server stores it as a label and checks nothing
+   against it (see api/axbeat-lead.js). */
 function leadErrorCopy(why) {
   return why === "email" ? "That address didn’t check out. Try another." :
     why === "rate" ? "That’s a few too many at once. Try again in a minute." :
@@ -1636,7 +1637,10 @@ function wireReportForms(root) {
 
       // This fill's idempotency key (see form-state.js). The endpoint stores it
       // as the row's Audit ID, so a retried submit finds its first row.
-      window.moochForm.fetchJSON("/api/axbeat-lead", { email: email, idempotency_key: m.key() }, { timeoutMs: 15000 })
+      // The row's chain rides along so the lead alert and the Notion row say
+      // which report was asked for. A label only: the server checks nothing
+      // against it, and a lead without one is still taken.
+      window.moochForm.fetchJSON("/api/axbeat-lead", { email: email, idempotency_key: m.key(), chain: chain }, { timeoutMs: 15000 })
         .then(function (r) {
           settle(r.data && typeof r.data === "object" ? r.data : { ok: false, error: "server" }, null);
         }, function () {

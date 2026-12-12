@@ -1,9 +1,10 @@
 // Vercel serverless function: AXBeat's report request.
 //
 // The board's only lead form lives inside each opened row (axbeat.html's
-// rowCta). It takes one field, a whole work email address, and posts exactly
-// that: the row's chain name stays in the browser as analytics context and
-// never reaches this endpoint. This writes one row to the same Notion "Inbound
+// rowCta). It takes one field, a whole work email address, and posts it with
+// the opened row's chain name (added 12 Dec 2026, so the alert says which
+// report was asked for). The chain is a display label only: it is cleaned,
+// never checked against the board, and a lead without one is still taken. This writes one row to the same Notion "Inbound
 // Audit Leads" DB the homepage audit band uses (Status: New, Reviewer:
 // Natalie), so both inbound routes land in one review queue rather than two.
 // Source: AXBeat marks the row as this form's, so nobody mistakes it for a
@@ -28,9 +29,9 @@
 //   this order, is email syntax, the mailchecker blocklist, dns.resolveMx
 //   (failing open on timeout), and both rate limits below. None of that depends
 //   on knowing which chain, if any, an address belongs to, so losing the board
-//   lookup costs nothing. Nothing here names a chain: "Coverage note" says only
-//   that a report was asked for, and Natalie triages who it's from the same way
-//   she would any lead that doesn't resolve to a known chain.
+//   lookup costs nothing. "Coverage note" names the chain whose row the form
+//   was in, which says which report was asked for, not who is asking: Natalie
+//   still triages who it's from the same way she would any other lead.
 //
 // Env (set on the Vercel `mooch.agency` project, none committed):
 //   NOTION_TOKEN        internal integration "moochbot" token (Keystore > Notion)
@@ -133,13 +134,22 @@ function localPartOk(s) {
   return typeof s === "string" && /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}$/.test(s) && !s.startsWith(".") && !s.endsWith(".");
 }
 
+// The opened row's chain name, as a label for people to read. Display names
+// are short words (Base, ADI Chain, zkSync Era), so anything else is dropped
+// rather than rejected: a bad label must never cost a lead.
+function chainLabel(v) {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  return /^[A-Za-z0-9][A-Za-z0-9 .&'()-]{0,39}$/.test(s) ? s : null;
+}
+
 // Same shape and rules as api/audit.js's clientKey.
 function clientKey(body) {
   const k = body.idempotency_key;
   return typeof k === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(k) ? k : null;
 }
 
-async function createLeadRow({ email, domain, leadId }) {
+async function createLeadRow({ email, domain, leadId, chain }) {
   return deps.notion("pages", "POST", {
     parent: { data_source_id: DATA_SOURCE_ID },
     properties: {
@@ -149,10 +159,9 @@ async function createLeadRow({ email, domain, leadId }) {
       "Site URL": { title: [{ text: { content: `https://${domain}` } }] },
       Email: { email },
       "Audit ID": { rich_text: [{ text: { content: leadId } }] },
-      // No chain to name: the row's chain never leaves the browser, so this
-      // just says a report was asked for rather than guessing at one.
+      // Names the chain whose row the form was in, when the page sent one.
       "Coverage note": {
-        rich_text: [{ text: { content: "AXBeat: full report request" } }],
+        rich_text: [{ text: { content: chain ? `AXBeat: ${chain} report request` : "AXBeat: full report request" } }],
       },
       // Tells this row apart from a homepage audit lead in the shared DB. The
       // audit batch skips AXBeat rows: the report is written by hand.
@@ -165,13 +174,15 @@ async function createLeadRow({ email, domain, leadId }) {
 
 // The alert carries the whole lead, so it is a copy, not just a ping: if
 // Notion failed, this email is the only record and says so in the subject.
-function leadAlert({ email, leadId, notionError }) {
+function leadAlert({ email, leadId, chain, notionError }) {
   const saved = !notionError;
+  const who = chain ? `${chain}, ${email}` : email;
   return {
     subject: saved
-      ? `AXBeat lead: ${email}`
-      : `AXBeat lead NOT SAVED to Notion: ${email}`,
+      ? `AXBeat lead: ${who}`
+      : `AXBeat lead NOT SAVED to Notion: ${who}`,
     text: [
+      `Chain: ${chain || "not given"}`,
       `Email: ${email}`,
       `Lead id: ${leadId}`,
       `Received: ${new Date().toISOString()}`,
@@ -224,6 +235,7 @@ const handler = async (req, res) => {
   admit.commitRate();
   if (domainOrGlobalLimited(domain)) return res.status(429).json({ ok: false, error: "rate" });
 
+  const chain = chainLabel(body.chain);
   const key = clientKey(body);
   const leadId = key ? `axb_${key}` : makeLeadId();
 
@@ -244,7 +256,7 @@ const handler = async (req, res) => {
   let notionError = null;
   try {
     if (!process.env.NOTION_TOKEN) throw new Error("NOTION_TOKEN is not set");
-    await createLeadRow({ email, domain, leadId });
+    await createLeadRow({ email, domain, leadId, chain });
   } catch (e) {
     notionError = e;
     console.error("axbeat-lead: Notion write failed", e && e.message);
@@ -252,7 +264,7 @@ const handler = async (req, res) => {
 
   let alerted = false;
   try {
-    alerted = await deps.sendAlert(leadAlert({ email, leadId, notionError }));
+    alerted = await deps.sendAlert(leadAlert({ email, leadId, chain, notionError }));
   } catch (e) {
     console.error("axbeat-lead: alert email failed", e && e.message);
   }

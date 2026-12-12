@@ -211,6 +211,7 @@ test.describe('axbeat', () => {
     expect(hits).toHaveLength(1);
     const body = hits[0].postDataJSON();
     expect(body.email).toBe(R.email);
+    expect(body.chain).toBe('Base');
     expect(body.idempotency_key).toMatch(/^[0-9a-f]{32}$/);
   });
 
