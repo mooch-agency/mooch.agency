@@ -47,9 +47,11 @@ afterEach(() => { Object.assign(deps, originals); });
 const SITE = { origin: 'https://mooch.agency', host: 'mooch.agency' };
 const KEY = 'unit-key-0001';
 
-async function post(email, { ip = nextIp() } = {}) {
+async function post(email, { ip = nextIp(), chain } = {}) {
   const res = fakeRes();
-  await handler(fakeReq({ ip, headers: SITE, body: { email, idempotency_key: KEY } }), res);
+  const body = { email, idempotency_key: KEY };
+  if (chain !== undefined) body.chain = chain;
+  await handler(fakeReq({ ip, headers: SITE, body }), res);
   return res;
 }
 
@@ -79,6 +81,22 @@ for (const [reason, r] of Object.entries(REPLY.rejected)) {
     assert.equal(alerts.length, 0);
   });
 }
+
+test("the opened row's chain names the alert and the Notion row", async () => {
+  const res = await post('dev@chain-a.example', { chain: 'ADI Chain' });
+  assert.equal(res.statusCode, 200);
+  assert.equal(alerts[0].subject, 'AXBeat lead: ADI Chain, dev@chain-a.example');
+  assert.match(alerts[0].text, /Chain: ADI Chain/);
+  assert.equal(created[0].properties['Coverage note'].rich_text[0].text.content, 'AXBeat: ADI Chain report request');
+});
+
+test('a chain label that is not a plain name is dropped, and the lead still lands', async () => {
+  const res = await post('dev@chain-b.example', { chain: '<script>x</script>' });
+  assert.equal(res.statusCode, 200);
+  assert.equal(alerts[0].subject, 'AXBeat lead: dev@chain-b.example');
+  assert.match(alerts[0].text, /Chain: not given/);
+  assert.equal(created[0].properties['Coverage note'].rich_text[0].text.content, 'AXBeat: full report request');
+});
 
 test('a Notion refusal still emails the lead, flagged NOT SAVED, and the visitor hears sent', async (t) => {
   t.mock.method(console, 'error', () => {});
