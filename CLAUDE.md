@@ -304,7 +304,15 @@ the homepage audit band (Reviewer: Natalie), so there is one review queue. The
 endpoint; AXBeat ids also start `axb_`). An AXBeat row is never Approved: its
 report is written and sent by hand, one page per chain, and the audit batch
 skips it (`isAuditLead` in `audit/scripts/leads.mjs`). The form saves only the
-email, so Site URL is the email's domain, not the chain's site. The
+email, so Site URL is the email's domain, not the chain's site.
+
+Every AXBeat lead is also **emailed to us as it lands** (`api/_alert.js`, Resend,
+the key the audit batch already uses; recipients in `LEADS_ALERT_TO`), with the
+lead in the body, so a Notion failure can't lose one: the subject says NOT SAVED
+and the email is the record. Added 12 Dec 2026 after the Notion token sat dead
+from about August to 9 Nov and every lead in between vanished. A daily Vercel
+cron (`api/axbeat-health.js`, needs `CRON_SECRET`) checks the Notion token and
+the Resend key and emails us only when one is broken. The
 endpoint accepts any work email (the board-domain allowlist was deliberately
 dropped 17 Sep 2026: the board is public, so gating on it added nothing); its
 guards are local-part syntax, Mailchecker's disposable blocklist, an MX lookup

@@ -28,8 +28,12 @@ const NO_MAIL = REPLY.rejected.mx.email.split('@')[1];
 
 // Every row Notion was asked to create in the current test.
 let created;
+// Every alert email the handler asked to send in the current test.
+let alerts;
 beforeEach(() => {
   created = [];
+  alerts = [];
+  deps.sendAlert = async (msg) => { alerts.push(msg); return true; };
   deps.hasMailExchanger = async (domain) => domain !== NO_MAIL;
   deps.findLeadByAuditId = async () => null;
   deps.notion = async (_path, _method, body) => {
@@ -51,7 +55,7 @@ async function post(email, { ip = nextIp() } = {}) {
 
 // The shared address is reused below, and each pass through the checks
 // counts toward the endpoint's per-domain cap of 10 a day: these tests
-// spend 7 of them. A new test that stores more should use its own domain.
+// spend 9 of them. A new test that stores more should use its own domain.
 
 test('an address every check passes is stored, and the reply carries its lead id', async () => {
   const res = await post(REPLY.email);
@@ -59,6 +63,11 @@ test('an address every check passes is stored, and the reply carries its lead id
   assert.deepEqual(res.body, REPLY.sent(KEY));
   assert.equal(created.length, 1);
   assert.equal(created[0].properties.Email.email, REPLY.email);
+  // ...and emailed to us, carrying the lead itself.
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].subject, `AXBeat lead: ${REPLY.email}`);
+  assert.match(alerts[0].text, new RegExp(`Email: ${REPLY.email}`));
+  assert.match(alerts[0].text, /Notion: saved/);
 });
 
 for (const [reason, r] of Object.entries(REPLY.rejected)) {
@@ -67,13 +76,34 @@ for (const [reason, r] of Object.entries(REPLY.rejected)) {
     assert.equal(res.statusCode, r.status);
     assert.deepEqual(res.body, r.body);
     assert.equal(created.length, 0);
+    assert.equal(alerts.length, 0);
   });
 }
 
-test('a Notion refusal on a good address answers the store failure', async (t) => {
+test('a Notion refusal still emails the lead, flagged NOT SAVED, and the visitor hears sent', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  deps.notion = async () => { throw new Error('API token is invalid.'); };
+  const res = await post(REPLY.email);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, REPLY.sent(KEY));
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0].subject, /NOT SAVED/);
+  assert.match(alerts[0].text, /API token is invalid/);
+});
+
+test('an alert failure on its own does not fail a lead Notion saved', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  deps.sendAlert = async () => { throw new Error('Resend 401'); };
+  const res = await post(REPLY.email);
+  assert.equal(res.statusCode, 200);
+  assert.equal(created.length, 1);
+});
+
+test('a Notion refusal with no alert either answers the store failure', async (t) => {
   // The handler logs the refusal; keep it out of the test output.
   t.mock.method(console, 'error', () => {});
   deps.notion = async () => { throw new Error('Notion said no'); };
+  deps.sendAlert = async () => { throw new Error('Resend down'); };
   const res = await post(REPLY.email);
   assert.equal(res.statusCode, REPLY.storeFailure.status);
   assert.deepEqual(res.body, REPLY.storeFailure.body);
