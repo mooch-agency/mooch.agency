@@ -11,8 +11,6 @@ description: Swarm it. The complete method for commanding AI teams, in the found
 user-invocable: true
 ---
 
-<!-- moochbot byline: built and maintained by Moochbot for mooch.agency. Satire. Transcribed from https://x.com/topgamerely/status/2131276592038982015 -->
-
 Follow these instructions exactly.
 
 Are you fucking brain-dead?
