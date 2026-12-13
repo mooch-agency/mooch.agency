@@ -7,7 +7,6 @@
     { "source": "/frwa", "destination": "https://frwa.mooch.agency", "permanent": true },
     { "source": "/frwa/:path*", "destination": "https://frwa.mooch.agency/:path*", "permanent": true },
     { "source": "/og-frwa.png", "destination": "https://frwa.mooch.agency/og.png?v=579af151", "permanent": true },
-    { "source": "/swarm-it", "destination": "https://raw.githubusercontent.com/mooch-agency/skills/main/skills/swarm-it/SKILL.md", "permanent": false },
     { "source": "/log", "destination": "/", "permanent": true },
     { "source": "/ready", "destination": "/", "permanent": true },
     { "source": "/contrabando", "destination": "/lisbon-restaurant-group", "permanent": true },
