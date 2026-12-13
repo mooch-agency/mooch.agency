@@ -46,6 +46,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://mooch.agency/swarm-it</loc>
+    <lastmod>2026-12-13</lastmod>
+    <priority>0.4</priority>
+  </url>
+  <url>
     <loc>https://mooch.agency/say-less</loc>
     <lastmod>2026-08-13</lastmod>
     <priority>0.6</priority>

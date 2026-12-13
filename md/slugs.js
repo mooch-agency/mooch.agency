@@ -16,6 +16,7 @@ export default [
   "prompts/soundlikeme",
   "prompts/which-artifact",
   "say-less",
+  "swarm-it",
   "unblocked",
   "work",
   "zksync"
