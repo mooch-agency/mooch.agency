@@ -31,9 +31,11 @@
 // ------------------------------
 // Cloudflare answers a check with pass, fail, neutral or unableToCheck.
 // `unableToCheck` is not a finding: it means the scan could not reach an answer,
-// so that host's level is a floor rather than a result. A held row, or a host
-// that failed to scan at all, stops the build. We ship a week-stale board over a
-// row we cannot stand behind. This mirrors ax-audit's own gate (bin/gate.mjs);
+// so that host's level is a floor rather than a result. Since 14 Dec 2026 a host
+// with one or two of them publishes with those checks shown as "unconfirmed" and
+// left out of its score (see autoNotChecked). A host with more, or one that failed
+// to scan at all, stops the build. We ship a week-stale board over a row we
+// cannot stand behind. This mirrors ax-audit's own gate (bin/gate.mjs);
 // it is restated rather than imported because this repo must build without the
 // other one present.
 //
@@ -424,6 +426,41 @@ function applyNotChecked(scan, waivers) {
   return used;
 }
 
+// Automatic "unconfirmed" (added 14 Dec 2026, Tahi's call). On 14 Dec Base added a
+// Personal Agent Protocol manifest that Cloudflare could not read, on both hosts,
+// on every retry, and the any-unableToCheck rule held all 44 rows and kept Lens,
+// the board's newest chain, off it. Now a host with at most MAX_NOT_CHECKED
+// unanswered checks publishes: each one is baked as "notChecked", the scores leave
+// it out exactly like a waived check (so the host is scored out of fewer checks),
+// and the opened panel lists it in its own Unconfirmed group under Missing; the
+// row shows nothing extra (Tahi, 14 Dec). A host with more than that, an error or no result still holds the run: that is what a
+// fault on Cloudflare's side looks like (7 Dec 2026, most checks on every host).
+// The same cap is ax-audit's bin/gate.mjs MAX_NOT_CHECKED; keep the two equal.
+const MAX_NOT_CHECKED = 2;
+function unableList(row) {
+  const out = [];
+  for (const [category, byKey] of Object.entries(row.agentReadiness?.checks || {})) {
+    for (const [key, check] of Object.entries(byKey || {})) {
+      if (check?.status === 'unableToCheck') out.push({ category, key, check });
+    }
+  }
+  return out;
+}
+function autoNotChecked(scan) {
+  const out = [];
+  for (const row of scan.results) {
+    if (row.error || !row.agentReadiness) continue;
+    const unable = unableList(row);
+    if (!unable.length || unable.length > MAX_NOT_CHECKED) continue;
+    for (const u of unable) {
+      u.check.status = 'notChecked';
+      out.push(`${row.label} ${u.category}.${u.key}`);
+    }
+  }
+  if (out.length) console.warn(`axbeat-data: publishing as unconfirmed (Cloudflare could not answer): ${out.join('; ')}`);
+  return out;
+}
+
 // Mirrors the waiver test above for --check, which only has the baked page.
 function waived(waivers, scannedAt, brandName, key) {
   const day = String(scannedAt || '').slice(0, 10);
@@ -432,16 +469,13 @@ function waived(waivers, scannedAt, brandName, key) {
 }
 
 // The publication gate, mirroring ax-audit/bin/gate.mjs. See the header note.
+// Runs after autoNotChecked, so any unableToCheck left here is on a host with more
+// than MAX_NOT_CHECKED of them.
 function heldReason(row) {
   if (row.error) return `scan failed: ${row.error}`;
-  const unable = [];
-  for (const [category, byKey] of Object.entries(row.agentReadiness?.checks || {})) {
-    for (const [key, check] of Object.entries(byKey || {})) {
-      if (check?.status === 'unableToCheck') unable.push(`${category}.${key}`);
-    }
-  }
-  if (unable.length) return `unableToCheck on ${unable.join(', ')}`;
   if (!row.agentReadiness) return 'no agentReadiness block';
+  const unable = unableList(row).map((u) => `${u.category}.${u.key}`);
+  if (unable.length) return `unableToCheck on ${unable.length} checks (more than ${MAX_NOT_CHECKED}): ${unable.join(', ')}`;
   return null;
 }
 
@@ -698,6 +732,7 @@ function build(scanPath, prevData) {
   // One-off waivers (see applyNotChecked). Applied before the gate so a waived
   // check no longer reads as unableToCheck; anything not waived still holds.
   const notChecked = applyNotChecked(scan, JSON.parse(readFileSync(OVERLAY, 'utf8')).notChecked || []);
+  autoNotChecked(scan);
 
   // Hold the whole run on any row we cannot stand behind, and say which.
   const held = scan.results
@@ -928,12 +963,14 @@ function check() {
       const unable = Object.entries(h.checks || {}).filter(([, c]) => c.s === 'unableToCheck');
       want(unable.length === 0,
         `${r.name} ${view}: shipped with unableToCheck on ${unable.map(([k]) => k).join(', ')}`);
-      // A notChecked check is only allowed under a waiver for this scan's date.
+      // notChecked not covered by a hand waiver for this scan's date is capped at
+      // MAX_NOT_CHECKED per host, the same rule autoNotChecked applies after the
+      // waivers in build().
       const waivers = JSON.parse(readFileSync(OVERLAY, 'utf8')).notChecked || [];
-      for (const [k] of Object.entries(h.checks || {}).filter(([, c]) => c.s === 'notChecked')) {
-        want(waived(waivers, data.scannedAt, r.name, k),
-          `${r.name} ${view}: ${k} is notChecked with no waiver for this scan in scripts/axbeat-chains.json`);
-      }
+      const auto = Object.keys(h.checks || {})
+        .filter((k) => h.checks[k].s === 'notChecked' && !waived(waivers, data.scannedAt, r.name, k));
+      want(auto.length <= MAX_NOT_CHECKED,
+        `${r.name} ${view}: ${auto.length} unwaived checks are notChecked (more than ${MAX_NOT_CHECKED})`);
       want(typeof h.url === 'string' && h.url.length > 0, `${r.name} ${view}: no host`);
     }
   }

@@ -249,8 +249,14 @@ repo, and it runs on a machine that has both, never in CI. It reads that repo's
 `results/l2-top22-latest.json`, writes two things into `axbeat.html` in one pass
 (the JSON block the interactive board reads, and the static no-JavaScript board
 above it), and **holds the build** if any row is low confidence: a failed scan, or
-any check Cloudflare returned as `unableToCheck`. A week-stale board beats a row
-we cannot stand behind. There is deliberately **no GitHub token**: baking and
+a host with more than two checks Cloudflare returned as `unableToCheck`. A
+week-stale board beats a row we cannot stand behind. One or two `unableToCheck`
+on a host publish as **unconfirmed** (added 14 Dec 2026, after Base's new
+Personal Agent Protocol file held the whole board): left out of that host's
+score, so it reads 8/17 rather than 8/18, with nothing extra on the row; the
+opened panel lists it in its own Unconfirmed group under Missing, with a one-line
+explanation and "no answer" as each check's value (it counts neither for nor against). The cap is `MAX_NOT_CHECKED` in both this script and
+ax-audit's `bin/gate.mjs`; keep them equal. There is deliberately **no GitHub token**: baking and
 committing the numbers makes a re-scan a reviewable diff and keeps builds hermetic.
 
 Two rules that are easy to break by accident:
