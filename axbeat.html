@@ -562,16 +562,12 @@ table.board td.detail { background:var(--surface); padding:0; }
    var(--muted-small) either way, so it never competes with the name. */
 .checkcol-found .checklist li .name { color:var(--ink); }
 .checkcol-missing .checklist li .name { color:var(--muted); }
-/* A check Cloudflare could not answer (see checkList): a label rather than a
-   value, mono caps on a tint so it reads as a status at a glance. Neutral ink,
-   not an accent: it is neither a pass nor a failure (Tahi, 14 Dec). */
+/* Unconfirmed: checks Cloudflare could not answer (unconfirmedBlock). Not
+   scored either way, so a group of their own under Missing, a dashed dot, a
+   one-line explanation, and "no answer" where a value would be (Tahi, 14 Dec). */
 .unconfgroup { margin-top:18px; }
 .unconfgroup .checkhead::before { background:none; border:1px dashed var(--muted); }
-.checklist li .v.unconf {
-  align-self:center; line-height:1; font-size:9px; text-transform:uppercase; letter-spacing:.08em;
-  color:var(--ink); background:color-mix(in srgb, var(--ink) 8%, transparent);
-  padding:3px 6px 2px; border-radius:4px;
-}
+.unconfnote { margin:-4px 0 6px; font-size:12px; color:var(--muted-small); }
 /* "Show N more": the same disclosure button used for "How it works" above,
    just scoped to one column. fillPanel wires it the same way, the first
    time a panel is built. */
@@ -1056,6 +1052,8 @@ function unconfirmedBlock(view) {
   var nc = notCheckedKeys(view);
   if (!nc.length) return "";
   return '<div class="unconfgroup"><p class="checkhead">Unconfirmed <b>' + nc.length + "</b></p>" +
+    '<p class="unconfnote">Cloudflare\u2019s scanner couldn\u2019t get an answer this week, so ' +
+    (nc.length === 1 ? "it doesn\u2019t" : "they don\u2019t") + " count for or against.</p>" +
     checkList(nc, view.checks) + "</div>";
 }
 /* How many of those checks passed. The board is ranked on this, not on
@@ -1112,12 +1110,12 @@ function checkCol(id, kind, label, keys, ch, total, extra) {
    short word read off Cloudflare's own message. Never invented here. */
 function checkList(keys, ch) {
   return '<ul class="checklist">' + keys.map(function (k) {
-    /* A check Cloudflare could not answer shows "unconfirmed" in place of a
-       value (Tahi, 14 Dec), never a guess at what it would have returned. */
-    var unconf = ch[k] && ch[k].s === "notChecked";
-    var v = unconf ? "Unconfirmed" : (ch[k] && ch[k].v != null) ? esc(ch[k].v) : "";
+    /* A check Cloudflare could not answer shows "no answer", never a guess
+       at what it would have returned. */
+    var v = (ch[k] && ch[k].s === "notChecked") ? "no answer" :
+      (ch[k] && ch[k].v != null) ? esc(ch[k].v) : "";
     return '<li><span class="name">' + esc(CHECK_NAME[k] || k) + '</span>' +
-      '<span class="v' + (unconf ? " unconf" : "") + '">' + v + "</span></li>";
+      '<span class="v">' + v + "</span></li>";
   }).join("") + "</ul>";
 }
 
