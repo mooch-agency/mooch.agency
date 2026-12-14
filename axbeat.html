@@ -391,7 +391,6 @@ table.board tr.row:focus-visible {
 .barmeter { flex-shrink:0; display:block; }
 .snum { font-family:var(--mono); font-size:13px; font-variant-numeric:tabular-nums; line-height:1; }
 
-
 /* --- rank moves --------------------------------------------------------------
    Where the chain sat on the last published board, as a triangle and a count
    right after the score: ▲3 up three places, ▼4 down four, nothing when it held
@@ -567,7 +566,8 @@ table.board td.detail { background:var(--surface); padding:0; }
    one-line explanation, and "no answer" where a value would be (Tahi, 14 Dec). */
 .unconfgroup { margin-top:18px; }
 .unconfgroup .checkhead::before { background:none; border:1px dashed var(--muted); }
-.unconfnote { margin:-4px 0 6px; font-size:12px; color:var(--muted-small); }
+.unconfgroup .checkhead { margin-bottom:4px; }
+.unconfnote { margin:0 0 6px; font-size:12px; line-height:1.5; color:var(--muted-small); text-wrap:pretty; }
 /* "Show N more": the same disclosure button used for "How it works" above,
    just scoped to one column. fillPanel wires it the same way, the first
    time a panel is built. */

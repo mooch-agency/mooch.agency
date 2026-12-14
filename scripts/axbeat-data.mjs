@@ -426,15 +426,14 @@ function applyNotChecked(scan, waivers) {
   return used;
 }
 
-// Automatic "not checked" (added 14 Dec 2026, Tahi's call). On 14 Dec Base added a
+// Automatic "unconfirmed" (added 14 Dec 2026, Tahi's call). On 14 Dec Base added a
 // Personal Agent Protocol manifest that Cloudflare could not read, on both hosts,
 // on every retry, and the any-unableToCheck rule held all 44 rows and kept Lens,
 // the board's newest chain, off it. Now a host with at most MAX_NOT_CHECKED
 // unanswered checks publishes: each one is baked as "notChecked", the scores leave
 // it out exactly like a waived check (so the host is scored out of fewer checks),
 // and the opened panel lists it in its own Unconfirmed group under Missing; the
-// row shows nothing extra (Tahi, 14 Dec). A host
-// with more than that, an error or no result still holds the run: that is what a
+// row shows nothing extra (Tahi, 14 Dec). A host with more than that, an error or no result still holds the run: that is what a
 // fault on Cloudflare's side looks like (7 Dec 2026, most checks on every host).
 // The same cap is ax-audit's bin/gate.mjs MAX_NOT_CHECKED; keep the two equal.
 const MAX_NOT_CHECKED = 2;
@@ -458,7 +457,7 @@ function autoNotChecked(scan) {
       out.push(`${row.label} ${u.category}.${u.key}`);
     }
   }
-  if (out.length) console.warn(`axbeat-data: publishing as not checked (Cloudflare could not answer): ${out.join('; ')}`);
+  if (out.length) console.warn(`axbeat-data: publishing as unconfirmed (Cloudflare could not answer): ${out.join('; ')}`);
   return out;
 }
 
@@ -832,15 +831,13 @@ const PAYMENT_KEYS = ['x402', 'mpp', 'ucp', 'acp', 'ap2'];
 function scoredCount(view) {
   let found = 0;
   let total = 0;
-  let notChecked = 0;
   for (const [key, check] of Object.entries(view.checks || {})) {
     if (PAYMENT_KEYS.includes(key)) continue;
-    if (check.s === 'notChecked') { notChecked += 1; continue; }
-    if (check.s === 'neutral') continue;
+    if (check.s === 'neutral' || check.s === 'notChecked') continue;
     total += 1;
     if (check.s === 'pass') found += 1;
   }
-  return { found, total, notChecked };
+  return { found, total };
 }
 
 function staticBoard(data) {
@@ -966,13 +963,14 @@ function check() {
       const unable = Object.entries(h.checks || {}).filter(([, c]) => c.s === 'unableToCheck');
       want(unable.length === 0,
         `${r.name} ${view}: shipped with unableToCheck on ${unable.map(([k]) => k).join(', ')}`);
-      // notChecked is allowed on at most MAX_NOT_CHECKED checks per host (see
-      // autoNotChecked), or on more only where a hand waiver for this scan's date
-      // covers every one of them.
+      // notChecked not covered by a hand waiver for this scan's date is capped at
+      // MAX_NOT_CHECKED per host, the same rule autoNotChecked applies after the
+      // waivers in build().
       const waivers = JSON.parse(readFileSync(OVERLAY, 'utf8')).notChecked || [];
-      const nc = Object.keys(h.checks || {}).filter((k) => h.checks[k].s === 'notChecked');
-      want(nc.length <= MAX_NOT_CHECKED || nc.every((k) => waived(waivers, data.scannedAt, r.name, k)),
-        `${r.name} ${view}: ${nc.length} checks are notChecked (more than ${MAX_NOT_CHECKED}) with no waiver for this scan`);
+      const auto = Object.keys(h.checks || {})
+        .filter((k) => h.checks[k].s === 'notChecked' && !waived(waivers, data.scannedAt, r.name, k));
+      want(auto.length <= MAX_NOT_CHECKED,
+        `${r.name} ${view}: ${auto.length} unwaived checks are notChecked (more than ${MAX_NOT_CHECKED})`);
       want(typeof h.url === 'string' && h.url.length > 0, `${r.name} ${view}: no host`);
     }
   }
