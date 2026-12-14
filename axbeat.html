@@ -391,21 +391,24 @@ table.board tr.row:focus-visible {
 .barmeter { flex-shrink:0; display:block; }
 .snum { font-family:var(--mono); font-size:13px; font-variant-numeric:tabular-nums; line-height:1; }
 
-/* --- not checked (added 14 Dec 2026) ----------------------------------------
+/* --- scan error (added 14 Dec 2026) ----------------------------------------
    A check Cloudflare could not answer, published rather than holding the week
    (autoNotChecked in scripts/axbeat-data.mjs). Three cues, none of them colour
    alone: the bar keeps a slot for it, drawn hollow (an outline, not a filled
    pip, so it reads as "no answer" rather than "missing"); the score cell says
-   "1 not checked" in words, in the same small mono label voice as the archive
-   tag; and the opened panel says which check and why the total is one lower.
-   It is never counted as found or missing. */
+   it in words, in the same small mono label voice as the archive
+   tag ("1 scan error"); and the opened panel lists the check under Missing,
+   in its own "Scan error" group, with "no answer" as its value. It is never
+   counted as found or missing. "Scan error", not "not checked", so it reads
+   as the scanner's failure rather than a choice (Tahi, 14 Dec). */
 .nctag { font-family:var(--mono); font-size:9.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted-small); }
 /* On the board the label takes its own line under the bar, so a row with one
    never pushes the score wider than its column. */
 .score:has(.nctag) { flex-wrap:wrap; row-gap:5px; }
 .score .nctag { flex-basis:100%; }
-.ncnote { margin:0 0 14px; font-size:13px; color:var(--muted-small); max-width:62ch; text-wrap:pretty; }
-.ncnote b { color:var(--ink); font-weight:600; }
+.scanerr { margin-top:18px; }
+.scanerr .checkhead::before { background:none; border:1px dashed var(--muted); }
+.scanerr .checklist li .name { color:var(--muted); }
 
 /* --- rank moves --------------------------------------------------------------
    Where the chain sat on the last published board, as a triangle and a count
@@ -1007,9 +1010,9 @@ function score(v, m) {
   /* m: this row's rank move (moveOf), drawn right after the number. */
   return '<span class="score">' + bars(found, total, nc) +
     '<span class="snum">' + found + "/" + total + "</span>" + moveMark(m) +
-    (nc ? '<span class="nctag" aria-hidden="true">' + nc + " not checked</span>" : "") +
+    (nc ? '<span class="nctag" aria-hidden="true">' + plural(nc, "scan error") + "</span>" : "") +
     '<span class="sr">, ' + found + " of " + total + " scored checks found" +
-    (nc ? ", " + plural(nc, "check") + " not checked" : "") + "; Cloudflare level " +
+    (nc ? ", " + plural(nc, "check") + " Cloudflare could not scan" : "") + "; Cloudflare level " +
     v.level + " of 5, " + esc(v.levelName || LEVEL_NAME[v.level]) + "</span></span>";
 }
 function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
@@ -1065,19 +1068,16 @@ function notCheckedKeys(view) {
     return PAYMENT_KEYS.indexOf(k) === -1 && view.checks[k].s === "notChecked";
   });
 }
-/* The opened panel's sentence: which check, and why the total is lower. */
-function ncNote(view, viewName) {
+/* The opened panel's own entry for them: a short list under Missing, each
+   check named with "no answer" where a value would be (Tahi, 14 Dec: a label
+   by the check, no explanatory note). */
+function scanErrorBlock(view) {
   var nc = notCheckedKeys(view);
   if (!nc.length) return "";
-  var names = nc.map(function (k) { return "<b>" + esc(CHECK_NAME[k] || k) + "</b>"; }).join(" and ");
-  var total = Object.keys(scoredChecks(view)).length;
-  var when = new Date(DATA.scannedAt).toLocaleDateString("en-GB", {
-    day: "numeric", month: "long", timeZone: "UTC"
-  });
-  var what = viewName === "docs" ? "these docs are" : "this website is";
-  return '<p class="ncnote">Not checked: ' + names + ". Cloudflare\u2019s scanner couldn\u2019t get an answer " +
-    (nc.length === 1 ? "for it" : "for them") + " on the " + when + " scan, even after retries, so " + what +
-    " scored out of " + total + " checks, not " + (total + nc.length) + ".</p>";
+  return '<div class="scanerr"><p class="checkhead">Scan error <b>' + nc.length + "</b></p>" +
+    '<ul class="checklist">' + nc.map(function (k) {
+      return '<li><span class="name">' + esc(CHECK_NAME[k] || k) + '</span><span class="v">no answer</span></li>';
+    }).join("") + "</ul></div>";
 }
 /* How many of those checks passed. The board is ranked on this, not on
    Cloudflare's level: the level no longer appears on the row (see bars() /
@@ -1098,11 +1098,11 @@ function sorted(view) {
    disclosure pattern (see .moretoggle/.morewrap, used above for "How it
    works"). found is first in the markup and stays first at every width,
    including the stacked layout under 720px, matching the mock's own order. */
-function checkColumns(found, missing, ch, id, row) {
+function checkColumns(found, missing, ch, id, row, scanErr) {
   var total = found.length + missing.length;
   return '<div class="checkcols">' +
     checkCol(id, "found", "Found", found, ch, total, rowCta(row, id)) +
-    checkCol(id, "missing", "Missing", missing, ch, total) +
+    checkCol(id, "missing", "Missing", missing, ch, total, scanErr) +
   "</div>";
 }
 /* One column: a heading carrying its own count against the scored total
@@ -1152,8 +1152,7 @@ function checksPanel(view, row, id) {
      its own panel, where the row's "note" mark points a reader; there is no
      collected notes list anywhere else. */
   return (row.note ? '<p class="rownote">' + esc(row.note) + "</p>" : "") +
-    ncNote(view, PANELS[id] ? PANELS[id].view : VIEW) +
-    checkColumns(found, missing, ch, id, row);
+    checkColumns(found, missing, ch, id, row, scanErrorBlock(view));
 }
 /* The report ask, inside the panel (Tahi's call, 17 Sep), after a spell living
    as one board-wide card at the foot, since retired: nobody scrolls a 22-row
