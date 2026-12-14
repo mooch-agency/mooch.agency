@@ -432,8 +432,8 @@ function applyNotChecked(scan, waivers) {
 // the board's newest chain, off it. Now a host with at most MAX_NOT_CHECKED
 // unanswered checks publishes: each one is baked as "notChecked", the scores leave
 // it out exactly like a waived check (so the host is scored out of fewer checks),
-// and the opened panel lists it first under Missing with "unconfirmed" as its
-// value; the row shows nothing extra (Tahi, 14 Dec). A host
+// and the opened panel lists it in its own Unconfirmed group under Missing; the
+// row shows nothing extra (Tahi, 14 Dec). A host
 // with more than that, an error or no result still holds the run: that is what a
 // fault on Cloudflare's side looks like (7 Dec 2026, most checks on every host).
 // The same cap is ax-audit's bin/gate.mjs MAX_NOT_CHECKED; keep the two equal.

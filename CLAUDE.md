@@ -254,8 +254,8 @@ week-stale board beats a row we cannot stand behind. One or two `unableToCheck`
 on a host publish as **unconfirmed** (added 14 Dec 2026, after Base's new
 Personal Agent Protocol file held the whole board): left out of that host's
 score, so it reads 8/17 rather than 8/18, with nothing extra on the row; the
-opened panel lists the check first under Missing with "unconfirmed" as its
-value. The cap is `MAX_NOT_CHECKED` in both this script and
+opened panel lists it in its own Unconfirmed group under Missing, with an
+UNCONFIRMED label in place of a value (it counts neither for nor against). The cap is `MAX_NOT_CHECKED` in both this script and
 ax-audit's `bin/gate.mjs`; keep them equal. There is deliberately **no GitHub token**: baking and
 committing the numbers makes a re-scan a reviewable diff and keeps builds hermetic.
 

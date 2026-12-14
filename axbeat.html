@@ -565,6 +565,8 @@ table.board td.detail { background:var(--surface); padding:0; }
 /* A check Cloudflare could not answer (see checkList): a label rather than a
    value, mono caps on a tint so it reads as a status at a glance. Neutral ink,
    not an accent: it is neither a pass nor a failure (Tahi, 14 Dec). */
+.unconfgroup { margin-top:18px; }
+.unconfgroup .checkhead::before { background:none; border:1px dashed var(--muted); }
 .checklist li .v.unconf {
   align-self:center; line-height:1; font-size:9px; text-transform:uppercase; letter-spacing:.08em;
   color:var(--ink); background:color-mix(in srgb, var(--ink) 8%, transparent);
@@ -1048,6 +1050,14 @@ function notCheckedKeys(view) {
     return PAYMENT_KEYS.indexOf(k) === -1 && view.checks[k].s === "notChecked";
   });
 }
+/* Its own small group under Missing (Tahi, 14 Dec): an unconfirmed check is
+   not scored either way, so listing it inside Missing would read as a fail. */
+function unconfirmedBlock(view) {
+  var nc = notCheckedKeys(view);
+  if (!nc.length) return "";
+  return '<div class="unconfgroup"><p class="checkhead">Unconfirmed <b>' + nc.length + "</b></p>" +
+    checkList(nc, view.checks) + "</div>";
+}
 /* How many of those checks passed. The board is ranked on this, not on
    Cloudflare's level: the level no longer appears on the row (see bars() /
    score()), and a board has to sort by the number it actually shows, or a
@@ -1067,14 +1077,11 @@ function sorted(view) {
    disclosure pattern (see .moretoggle/.morewrap, used above for "How it
    works"). found is first in the markup and stays first at every width,
    including the stacked layout under 720px, matching the mock's own order. */
-function checkColumns(found, missing, ch, id, row) {
-  /* Unconfirmed checks lead Missing, so they are never behind "Show more",
-     but are not scored, so the
-     total (and Missing's own count) leaves them out. */
-  var total = found.length + missing.filter(function (k) { return ch[k].s !== "notChecked"; }).length;
+function checkColumns(found, missing, ch, id, row, unconf) {
+  var total = found.length + missing.length;
   return '<div class="checkcols">' +
     checkCol(id, "found", "Found", found, ch, total, rowCta(row, id)) +
-    checkCol(id, "missing", "Missing", missing, ch, total) +
+    checkCol(id, "missing", "Missing", missing, ch, total, unconf) +
   "</div>";
 }
 /* One column: a heading carrying its own count against the scored total
@@ -1087,8 +1094,7 @@ function checkColumns(found, missing, ch, id, row) {
 function checkCol(id, kind, label, keys, ch, total, extra) {
   var shown = keys.slice(0, 5), rest = keys.slice(5);
   var html = '<div class="checkcol checkcol-' + kind + '">' +
-    '<p class="checkhead">' + label + " <b>" +
-      keys.filter(function (k) { return ch[k].s !== "notChecked"; }).length + "/" + total + "</b></p>" +
+    '<p class="checkhead">' + label + " <b>" + keys.length + "/" + total + "</b></p>" +
     checkList(shown, ch);
   if (rest.length) {
     var moreId = id + "-" + kind + "-more";
@@ -1128,7 +1134,7 @@ function checksPanel(view, row, id) {
      its own panel, where the row's "note" mark points a reader; there is no
      collected notes list anywhere else. */
   return (row.note ? '<p class="rownote">' + esc(row.note) + "</p>" : "") +
-    checkColumns(found, notCheckedKeys(view).concat(missing), Object.assign({}, ch, view.checks), id, row);
+    checkColumns(found, missing, ch, id, row, unconfirmedBlock(view));
 }
 /* The report ask, inside the panel (Tahi's call, 17 Sep), after a spell living
    as one board-wide card at the foot, since retired: nobody scrolls a 22-row
