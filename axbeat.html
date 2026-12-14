@@ -1052,8 +1052,7 @@ function unconfirmedBlock(view) {
   var nc = notCheckedKeys(view);
   if (!nc.length) return "";
   return '<div class="unconfgroup"><p class="checkhead">Unconfirmed <b>' + nc.length + "</b></p>" +
-    '<p class="unconfnote">Cloudflare\u2019s scanner couldn\u2019t get an answer this week, so ' +
-    (nc.length === 1 ? "it doesn\u2019t" : "they don\u2019t") + " count for or against.</p>" +
+    '<p class="unconfnote">Cloudflare\u2019s scanner couldn\u2019t get an answer this week.</p>' +
     checkList(nc, view.checks) + "</div>";
 }
 /* How many of those checks passed. The board is ranked on this, not on
