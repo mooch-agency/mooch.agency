@@ -391,24 +391,6 @@ table.board tr.row:focus-visible {
 .barmeter { flex-shrink:0; display:block; }
 .snum { font-family:var(--mono); font-size:13px; font-variant-numeric:tabular-nums; line-height:1; }
 
-/* --- inconclusive (added 14 Dec 2026) ----------------------------------------
-   A check Cloudflare could not answer, published rather than holding the week
-   (autoNotChecked in scripts/axbeat-data.mjs). Three cues, none of them colour
-   alone: the bar keeps a slot for it, drawn hollow (an outline, not a filled
-   pip, so it reads as "no answer" rather than "missing"); the score cell says
-   it in words, in the same small mono label voice as the archive
-   tag ("1 inconclusive"); and the opened panel lists the check under Missing,
-   in its own "Inconclusive" group, with "no verdict" as its value. It is never
-   counted as found or missing. Not "not checked" (reads as our choice) or
-   "scan error" (too harsh): Tahi, 14 Dec. */
-.nctag { font-family:var(--mono); font-size:9.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted-small); }
-/* On the board the label takes its own line under the bar, so a row with one
-   never pushes the score wider than its column. */
-.score:has(.nctag) { flex-wrap:wrap; row-gap:5px; }
-.score .nctag { flex-basis:100%; }
-.scanerr { margin-top:18px; }
-.scanerr .checkhead::before { background:none; border:1px dashed var(--muted); }
-.scanerr .checklist li .name { color:var(--muted); }
 
 /* --- rank moves --------------------------------------------------------------
    Where the chain sat on the last published board, as a triangle and a count
@@ -975,7 +957,7 @@ function viewOf(row, view) { return view === "site" ? row.site : row.docs; }
    The name comes off the scanned host, which is Cloudflare's own word for
    that level, because the page's whole claim is that the scores are theirs
    unaltered. LEVEL_NAME is only the fallback, and only ever fills a level nothing reached. */
-function bars(found, total, nc) {
+function bars(found, total) {
   /* Real <rect>s, not a single fill on a striped background: a gradient or a
      repeating pattern is one rendering engine away from not printing, where
      rects always draw, the same reasoning the old pie used for real wedges
@@ -985,8 +967,7 @@ function bars(found, total, nc) {
      went 16 to 17 on 2 Nov 2026 and 17 to 18 on 7 Dec 2026 (Search for
      Agents), and every host on the 7 Dec scan carries all 18 (see scoredChecks()),
      but the bar has to hold whatever count a future scan actually returns. */
-  nc = nc || 0;
-  var tw = 3, gap = 1, h = 16, w = (total + nc) * (tw + gap) - gap;
+  var tw = 3, gap = 1, h = 16, w = total * (tw + gap) - gap;
   var svg = '<svg class="barmeter" width="' + w + '" height="' + h +
     '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">';
   for (var i = 0; i < total; i++) {
@@ -994,25 +975,16 @@ function bars(found, total, nc) {
     svg += '<rect x="' + (i * (tw + gap)) + '" y="0" width="' + tw + '" height="' + h +
       '" fill="' + fill + '"></rect>';
   }
-  /* Not-checked slots last, hollow: inset half a pixel so the 1px stroke
-     lands on whole pixels and the outline matches a filled pip's footprint. */
-  for (var j = 0; j < nc; j++) {
-    svg += '<rect x="' + ((total + j) * (tw + gap) + 0.5) + '" y="0.5" width="' + (tw - 1) +
-      '" height="' + (h - 1) + '" fill="none" stroke="var(--muted)" stroke-width="1"></rect>';
-  }
   return svg + "</svg>";
 }
 function score(v, m) {
   var ch = scoredChecks(v), keys = Object.keys(ch);
   var total = keys.length;
   var found = keys.filter(function (k) { return ch[k].s === "pass"; }).length;
-  var nc = notCheckedKeys(v).length;
   /* m: this row's rank move (moveOf), drawn right after the number. */
-  return '<span class="score">' + bars(found, total, nc) +
+  return '<span class="score">' + bars(found, total) +
     '<span class="snum">' + found + "/" + total + "</span>" + moveMark(m) +
-    (nc ? '<span class="nctag" aria-hidden="true">' + nc + " inconclusive" + "</span>" : "") +
-    '<span class="sr">, ' + found + " of " + total + " scored checks found" +
-    (nc ? ", " + plural(nc, "check") + " inconclusive on this scan" : "") + "; Cloudflare level " +
+    '<span class="sr">, ' + found + " of " + total + " scored checks found; Cloudflare level " +
     v.level + " of 5, " + esc(v.levelName || LEVEL_NAME[v.level]) + "</span></span>";
 }
 function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
@@ -1062,22 +1034,11 @@ function scoredChecks(view) {
   });
   return out;
 }
-/* Scored checks Cloudflare could not answer on this scan (see .nctag). */
+/* Scored checks Cloudflare could not answer on this scan (see checkList). */
 function notCheckedKeys(view) {
   return Object.keys(view.checks).filter(function (k) {
     return PAYMENT_KEYS.indexOf(k) === -1 && view.checks[k].s === "notChecked";
   });
-}
-/* The opened panel's own entry for them: a short list under Missing, each
-   check named with "no verdict" where a value would be (Tahi, 14 Dec: a label
-   by the check, no explanatory note). */
-function scanErrorBlock(view) {
-  var nc = notCheckedKeys(view);
-  if (!nc.length) return "";
-  return '<div class="scanerr"><p class="checkhead">Inconclusive <b>' + nc.length + "</b></p>" +
-    '<ul class="checklist">' + nc.map(function (k) {
-      return '<li><span class="name">' + esc(CHECK_NAME[k] || k) + '</span><span class="v">no verdict</span></li>';
-    }).join("") + "</ul></div>";
 }
 /* How many of those checks passed. The board is ranked on this, not on
    Cloudflare's level: the level no longer appears on the row (see bars() /
@@ -1098,11 +1059,14 @@ function sorted(view) {
    disclosure pattern (see .moretoggle/.morewrap, used above for "How it
    works"). found is first in the markup and stays first at every width,
    including the stacked layout under 720px, matching the mock's own order. */
-function checkColumns(found, missing, ch, id, row, scanErr) {
-  var total = found.length + missing.length;
+function checkColumns(found, missing, ch, id, row) {
+  /* Unconfirmed checks lead Missing, so they are never behind "Show more",
+     but are not scored, so the
+     total (and Missing's own count) leaves them out. */
+  var total = found.length + missing.filter(function (k) { return ch[k].s !== "notChecked"; }).length;
   return '<div class="checkcols">' +
     checkCol(id, "found", "Found", found, ch, total, rowCta(row, id)) +
-    checkCol(id, "missing", "Missing", missing, ch, total, scanErr) +
+    checkCol(id, "missing", "Missing", missing, ch, total) +
   "</div>";
 }
 /* One column: a heading carrying its own count against the scored total
@@ -1115,7 +1079,8 @@ function checkColumns(found, missing, ch, id, row, scanErr) {
 function checkCol(id, kind, label, keys, ch, total, extra) {
   var shown = keys.slice(0, 5), rest = keys.slice(5);
   var html = '<div class="checkcol checkcol-' + kind + '">' +
-    '<p class="checkhead">' + label + " <b>" + keys.length + "/" + total + "</b></p>" +
+    '<p class="checkhead">' + label + " <b>" +
+      keys.filter(function (k) { return ch[k].s !== "notChecked"; }).length + "/" + total + "</b></p>" +
     checkList(shown, ch);
   if (rest.length) {
     var moreId = id + "-" + kind + "-more";
@@ -1133,7 +1098,10 @@ function checkCol(id, kind, label, keys, ch, total, extra) {
    short word read off Cloudflare's own message. Never invented here. */
 function checkList(keys, ch) {
   return '<ul class="checklist">' + keys.map(function (k) {
-    var v = (ch[k] && ch[k].v != null) ? esc(ch[k].v) : "";
+    /* A check Cloudflare could not answer shows "unconfirmed" in place of a
+       value (Tahi, 14 Dec), never a guess at what it would have returned. */
+    var v = (ch[k] && ch[k].s === "notChecked") ? "unconfirmed" :
+      (ch[k] && ch[k].v != null) ? esc(ch[k].v) : "";
     return '<li><span class="name">' + esc(CHECK_NAME[k] || k) + '</span>' +
       '<span class="v">' + v + "</span></li>";
   }).join("") + "</ul>";
@@ -1152,7 +1120,7 @@ function checksPanel(view, row, id) {
      its own panel, where the row's "note" mark points a reader; there is no
      collected notes list anywhere else. */
   return (row.note ? '<p class="rownote">' + esc(row.note) + "</p>" : "") +
-    checkColumns(found, missing, ch, id, row, scanErrorBlock(view));
+    checkColumns(found, notCheckedKeys(view).concat(missing), Object.assign({}, ch, view.checks), id, row);
 }
 /* The report ask, inside the panel (Tahi's call, 17 Sep), after a spell living
    as one board-wide card at the foot, since retired: nobody scrolls a 22-row

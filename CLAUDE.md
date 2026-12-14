@@ -251,10 +251,11 @@ repo, and it runs on a machine that has both, never in CI. It reads that repo's
 above it), and **holds the build** if any row is low confidence: a failed scan, or
 a host with more than two checks Cloudflare returned as `unableToCheck`. A
 week-stale board beats a row we cannot stand behind. One or two `unableToCheck`
-on a host publish as **Inconclusive** (added 14 Dec 2026, after Base's new
+on a host publish as **unconfirmed** (added 14 Dec 2026, after Base's new
 Personal Agent Protocol file held the whole board): left out of that host's
-score, so it reads 8/17 rather than 8/18, labelled in words on the row and named
-in the opened panel. The cap is `MAX_NOT_CHECKED` in both this script and
+score, so it reads 8/17 rather than 8/18, with nothing extra on the row; the
+opened panel lists the check first under Missing with "unconfirmed" as its
+value. The cap is `MAX_NOT_CHECKED` in both this script and
 ax-audit's `bin/gate.mjs`; keep them equal. There is deliberately **no GitHub token**: baking and
 committing the numbers makes a re-scan a reviewable diff and keeps builds hermetic.
 

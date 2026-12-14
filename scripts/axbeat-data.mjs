@@ -32,7 +32,7 @@
 // Cloudflare answers a check with pass, fail, neutral or unableToCheck.
 // `unableToCheck` is not a finding: it means the scan could not reach an answer,
 // so that host's level is a floor rather than a result. Since 14 Dec 2026 a host
-// with one or two of them publishes with those checks shown as "inconclusive" and
+// with one or two of them publishes with those checks shown as "unconfirmed" and
 // left out of its score (see autoNotChecked). A host with more, or one that failed
 // to scan at all, stops the build. We ship a week-stale board over a row we
 // cannot stand behind. This mirrors ax-audit's own gate (bin/gate.mjs);
@@ -432,7 +432,8 @@ function applyNotChecked(scan, waivers) {
 // the board's newest chain, off it. Now a host with at most MAX_NOT_CHECKED
 // unanswered checks publishes: each one is baked as "notChecked", the scores leave
 // it out exactly like a waived check (so the host is scored out of fewer checks),
-// and the page labels it "inconclusive" in the row and the opened panel. A host
+// and the opened panel lists it first under Missing with "unconfirmed" as its
+// value; the row shows nothing extra (Tahi, 14 Dec). A host
 // with more than that, an error or no result still holds the run: that is what a
 // fault on Cloudflare's side looks like (7 Dec 2026, most checks on every host).
 // The same cap is ax-audit's bin/gate.mjs MAX_NOT_CHECKED; keep the two equal.
@@ -842,11 +843,6 @@ function scoredCount(view) {
   return { found, total, notChecked };
 }
 
-// "1 inconclusive" after a score, worded the same as the interactive board's label.
-function ncText(c) {
-  return c.notChecked ? ` <span class="nctag">${c.notChecked} inconclusive</span>` : '';
-}
-
 function staticBoard(data) {
   // Pinned to UTC, because this string is baked into the file and then compared
   // byte for byte by --check. Without it the date follows the machine's zone, so
@@ -902,8 +898,8 @@ ${list.map((r, i) => {
   return `<tr id="${esc(r.slug)}"><td class="rank">${i + 1}</td>` +
     `<td><span class="chainname"><img class="chainlogo" src="${esc(r.logo)}" alt="" width="20" height="20" loading="lazy">` +
     `<span class="brand">${esc(r.name)}</span></span><span class="brandurl">${esc(r.site.url)}</span></td>` +
-    `<td><span class="snum">${site.found}/${site.total}</span>${move(r, 'site')} ${esc(r.site.levelName || LEVEL_NAME[r.site.level])}${ncText(site)}</td>` +
-    `<td><span class="snum">${docs.found}/${docs.total}</span>${move(r, 'docs')} ${esc(r.docs.levelName || LEVEL_NAME[r.docs.level])}${ncText(docs)}</td></tr>`;
+    `<td><span class="snum">${site.found}/${site.total}</span>${move(r, 'site')} ${esc(r.site.levelName || LEVEL_NAME[r.site.level])}</td>` +
+    `<td><span class="snum">${docs.found}/${docs.total}</span>${move(r, 'docs')} ${esc(r.docs.levelName || LEVEL_NAME[r.docs.level])}</td></tr>`;
 }).join('\n')}${(data.archived || []).map((r) =>
   `\n<tr id="${esc(r.slug)}" class="archived"><td class="rank"></td>` +
     `<td><span class="chainname"><img class="chainlogo" src="${esc(r.logo)}" alt="" width="20" height="20" loading="lazy">` +
