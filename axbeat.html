@@ -562,6 +562,14 @@ table.board td.detail { background:var(--surface); padding:0; }
    var(--muted-small) either way, so it never competes with the name. */
 .checkcol-found .checklist li .name { color:var(--ink); }
 .checkcol-missing .checklist li .name { color:var(--muted); }
+/* A check Cloudflare could not answer (see checkList): a label rather than a
+   value, mono caps on a tint so it reads as a status at a glance. Neutral ink,
+   not an accent: it is neither a pass nor a failure (Tahi, 14 Dec). */
+.checklist li .v.unconf {
+  align-self:center; line-height:1; font-size:9px; text-transform:uppercase; letter-spacing:.08em;
+  color:var(--ink); background:color-mix(in srgb, var(--ink) 8%, transparent);
+  padding:3px 6px 2px; border-radius:4px;
+}
 /* "Show N more": the same disclosure button used for "How it works" above,
    just scoped to one column. fillPanel wires it the same way, the first
    time a panel is built. */
@@ -1100,10 +1108,10 @@ function checkList(keys, ch) {
   return '<ul class="checklist">' + keys.map(function (k) {
     /* A check Cloudflare could not answer shows "unconfirmed" in place of a
        value (Tahi, 14 Dec), never a guess at what it would have returned. */
-    var v = (ch[k] && ch[k].s === "notChecked") ? "unconfirmed" :
-      (ch[k] && ch[k].v != null) ? esc(ch[k].v) : "";
+    var unconf = ch[k] && ch[k].s === "notChecked";
+    var v = unconf ? "Unconfirmed" : (ch[k] && ch[k].v != null) ? esc(ch[k].v) : "";
     return '<li><span class="name">' + esc(CHECK_NAME[k] || k) + '</span>' +
-      '<span class="v">' + v + "</span></li>";
+      '<span class="v' + (unconf ? " unconf" : "") + '">' + v + "</span></li>";
   }).join("") + "</ul>";
 }
 
