@@ -391,16 +391,16 @@ table.board tr.row:focus-visible {
 .barmeter { flex-shrink:0; display:block; }
 .snum { font-family:var(--mono); font-size:13px; font-variant-numeric:tabular-nums; line-height:1; }
 
-/* --- scan error (added 14 Dec 2026) ----------------------------------------
+/* --- inconclusive (added 14 Dec 2026) ----------------------------------------
    A check Cloudflare could not answer, published rather than holding the week
    (autoNotChecked in scripts/axbeat-data.mjs). Three cues, none of them colour
    alone: the bar keeps a slot for it, drawn hollow (an outline, not a filled
    pip, so it reads as "no answer" rather than "missing"); the score cell says
    it in words, in the same small mono label voice as the archive
-   tag ("1 scan error"); and the opened panel lists the check under Missing,
-   in its own "Scan error" group, with "no answer" as its value. It is never
-   counted as found or missing. "Scan error", not "not checked", so it reads
-   as the scanner's failure rather than a choice (Tahi, 14 Dec). */
+   tag ("1 inconclusive"); and the opened panel lists the check under Missing,
+   in its own "Inconclusive" group, with "no verdict" as its value. It is never
+   counted as found or missing. Not "not checked" (reads as our choice) or
+   "scan error" (too harsh): Tahi, 14 Dec. */
 .nctag { font-family:var(--mono); font-size:9.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted-small); }
 /* On the board the label takes its own line under the bar, so a row with one
    never pushes the score wider than its column. */
@@ -1010,9 +1010,9 @@ function score(v, m) {
   /* m: this row's rank move (moveOf), drawn right after the number. */
   return '<span class="score">' + bars(found, total, nc) +
     '<span class="snum">' + found + "/" + total + "</span>" + moveMark(m) +
-    (nc ? '<span class="nctag" aria-hidden="true">' + plural(nc, "scan error") + "</span>" : "") +
+    (nc ? '<span class="nctag" aria-hidden="true">' + nc + " inconclusive" + "</span>" : "") +
     '<span class="sr">, ' + found + " of " + total + " scored checks found" +
-    (nc ? ", " + plural(nc, "check") + " Cloudflare could not scan" : "") + "; Cloudflare level " +
+    (nc ? ", " + plural(nc, "check") + " inconclusive on this scan" : "") + "; Cloudflare level " +
     v.level + " of 5, " + esc(v.levelName || LEVEL_NAME[v.level]) + "</span></span>";
 }
 function plural(n, one, many) { return n + " " + (n === 1 ? one : (many || one + "s")); }
@@ -1069,14 +1069,14 @@ function notCheckedKeys(view) {
   });
 }
 /* The opened panel's own entry for them: a short list under Missing, each
-   check named with "no answer" where a value would be (Tahi, 14 Dec: a label
+   check named with "no verdict" where a value would be (Tahi, 14 Dec: a label
    by the check, no explanatory note). */
 function scanErrorBlock(view) {
   var nc = notCheckedKeys(view);
   if (!nc.length) return "";
-  return '<div class="scanerr"><p class="checkhead">Scan error <b>' + nc.length + "</b></p>" +
+  return '<div class="scanerr"><p class="checkhead">Inconclusive <b>' + nc.length + "</b></p>" +
     '<ul class="checklist">' + nc.map(function (k) {
-      return '<li><span class="name">' + esc(CHECK_NAME[k] || k) + '</span><span class="v">no answer</span></li>';
+      return '<li><span class="name">' + esc(CHECK_NAME[k] || k) + '</span><span class="v">no verdict</span></li>';
     }).join("") + "</ul></div>";
 }
 /* How many of those checks passed. The board is ranked on this, not on
