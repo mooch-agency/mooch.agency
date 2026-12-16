@@ -1,0 +1,37 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://mooch.agency/.well-known/search",
+      "service-doc": [
+        {
+          "href": "https://mooch.agency/llms.txt",
+          "type": "text/plain"
+        }
+      ]
+    },
+    {
+      "anchor": "https://mooch.agency/.well-known/agent-skills/index.json",
+      "service-desc": [
+        {
+          "href": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+          "type": "application/schema+json"
+        }
+      ],
+      "service-doc": [
+        {
+          "href": "https://mooch.agency/llms.txt",
+          "type": "text/plain"
+        }
+      ]
+    },
+    {
+      "anchor": "https://mooch.agency/.well-known/ai-catalog.json",
+      "service-doc": [
+        {
+          "href": "https://mooch.agency/llms.txt",
+          "type": "text/plain"
+        }
+      ]
+    }
+  ]
+}

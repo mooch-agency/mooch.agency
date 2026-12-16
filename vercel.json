@@ -17,7 +17,18 @@
     { "source": "/api/creditcards-subscribe", "destination": "https://mts.mooch.agency/?collection=credits", "statusCode": 303 },
     { "source": "/api/creditcards-portal", "destination": "https://mts.mooch.agency/?collection=credits", "statusCode": 302 }
   ],
+  "rewrites": [
+    { "source": "/.well-known/search", "destination": "/api/search" }
+  ],
   "headers": [
+    {
+      "source": "/.well-known/api-catalog",
+      "headers": [{ "key": "Content-Type", "value": "application/linkset+json" }]
+    },
+    {
+      "source": "/.well-known/(ai-catalog|poppy).json",
+      "headers": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }]
+    },
     {
       "source": "/md/(.*)",
       "headers": [
@@ -41,7 +52,7 @@
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
         {
           "key": "Link",
-          "value": "</llms.txt>; rel=\"describedby\"; type=\"text/plain\", </.well-known/agent-skills/index.json>; rel=\"agent-skills\"; type=\"application/json\", </sitemap.xml>; rel=\"sitemap\"; type=\"application/xml\""
+          "value": "</llms.txt>; rel=\"describedby\"; type=\"text/plain\", </.well-known/agent-skills/index.json>; rel=\"agent-skills\"; type=\"application/json\", </sitemap.xml>; rel=\"sitemap\"; type=\"application/xml\", </.well-known/api-catalog>; rel=\"api-catalog\"; type=\"application/linkset+json\", </.well-known/ai-catalog.json>; rel=\"ai-catalog\"; type=\"application/json\""
         },
         {
           "key": "Content-Security-Policy",
@@ -58,6 +69,7 @@
     "api/say-less.js": { "maxDuration": 60 },
     "api/deslop.js": { "includeFiles": "api/deslop-prompt.md", "maxDuration": 120 },
     "api/axbeat-lead.js": { "maxDuration": 25 },
-    "api/axbeat-health.js": { "maxDuration": 25 }
+    "api/axbeat-health.js": { "maxDuration": 25 },
+    "api/search.js": { "includeFiles": "md/**" }
   }
 }

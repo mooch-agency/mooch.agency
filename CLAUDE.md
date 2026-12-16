@@ -184,6 +184,18 @@ Four things advertise the site to agents, on top of `llms.txt` and `sitemap.xml`
   refresh their own page's copy in the same run. Added 14 Oct 2026: it was the
   one check holding the site at 2/5 on the scan AXBeat publishes.
 
+Since 16 Dec 2026 the site also publishes the rest of what AXBeat scores and
+fits a site with no logins: a Search for Agents endpoint
+(`/.well-known/search?q=`, `api/search.js`, Markdown results off `md/`,
+advertised by `<meta name="agent:endpoint">` on every public page), WebMCP
+tools (`webmcp.js`, loaded by every public page), an API catalog
+(`/.well-known/api-catalog`), an ARD manifest (`/.well-known/ai-catalog.json`,
+built from the skills index by `scripts/ai-catalog.mjs`, `--check`ed in
+`ci:check`) and a Personal Agent Protocol file (`/.well-known/poppy.json`).
+A new public page needs the meta tag and the `webmcp.js` script like the rest.
+The checks we deliberately skip (OAuth, auth.md, A2A card) only apply to a
+site with sign-in. MCP server card and DNS-AID need a real MCP server first.
+
 The skills themselves are **vendored** into `.well-known/agent-skills/`, copied
 from `mooch-agency/skills`. That is deliberate, and the same ownership split as
 `mooch-cards/`. Every index entry carries a SHA-256 `digest` that clients MUST
