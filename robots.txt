@@ -8,3 +8,4 @@ Allow: /
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
 
 Sitemap: https://mooch.agency/sitemap.xml
+Agentmap: https://mooch.agency/.well-known/ai-catalog.json
