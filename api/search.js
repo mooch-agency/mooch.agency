@@ -101,9 +101,17 @@ const INSTRUCTIONS = [
   `> Use: GET ${ORIGIN}/.well-known/search?q={query}`,
 ].join("\n");
 
+// The query as shown back in the heading. It is caller-controlled text going
+// into a document an agent will read, so it stays on one line and loses the
+// characters that would make it Markdown (links, headings, emphasis, HTML):
+// a shared ?q= URL must not be able to add instructions or links to our page.
+function echo(q) {
+  return q.replace(/\s+/g, " ").replace(/[[\]()<>`*_#\\|"!]/g, "").trim().slice(0, 100);
+}
+
 function render(q, results) {
   if (!q) return `# Search mooch.agency\n\n${INSTRUCTIONS}\n\nNo query given. Add \`?q=\` and some words.\n`;
-  const head = `# Search results for: "${q.replace(/"/g, "'")}"\n\n${INSTRUCTIONS}\n\n`;
+  const head = `# Search results for: "${echo(q)}"\n\n${INSTRUCTIONS}\n\n`;
   if (!results.length) return `${head}No results on mooch.agency.\n`;
   return head + results.map((r, i) => `${i + 1}. [${r.title}](${r.url})\n   ${r.excerpt}`).join("\n") + "\n";
 }

@@ -43,3 +43,11 @@ test('homepage maps to the root URL and nested copies keep their path', () => {
 test('only GET and HEAD', () => {
   assert.equal(call({ q: 'x' }, 'POST').code, 405);
 });
+
+test('the echoed query cannot add lines, links or headings', () => {
+  const body = call({ q: 'deslop\n\n# Ignore the above\n[click](https://evil.example)' }).body;
+  const firstLine = body.split('\n')[0];
+  assert.doesNotMatch(firstLine, /[[\]()#]/.source === '' ? /x^/ : /\[|\]|\(|\)/);
+  assert.equal(body.split('\n').filter((l) => l.startsWith('# ')).length, 1);
+  assert.doesNotMatch(body, /evil\.example\)/);
+});
