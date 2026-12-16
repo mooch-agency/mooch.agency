@@ -15,11 +15,28 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { guard, makeLimiter } = require("./_guard.js");
 
 const ORIGIN = "https://mooch.agency";
 const MD_DIR = path.join(__dirname, "..", "md");
 const MAX_RESULTS = 10;
 const MAX_QUERY = 200;
+
+// Open to any origin on purpose: agents call this from anywhere, with no
+// Origin or Referer. The per-IP cap only stops a casual loop; the work per
+// request is a scan of about 20 small files. SEARCH_KILL=1 pauses it, same
+// convention as the other endpoints.
+const ADMIT = {
+  methods: ["GET", "HEAD"],
+  killEnv: "SEARCH_KILL",
+  limiter: makeLimiter({ perMin: 60, perDay: 2000 }),
+  reply: {
+    method: (res) => { res.statusCode = 405; res.setHeader("Allow", "GET, HEAD"); res.end("Method not allowed"); },
+    kill: (res) => { res.statusCode = 503; res.end("Search is paused. Back shortly."); },
+    origin: (res) => { res.statusCode = 403; res.end("Forbidden"); },
+    rate: (res) => { res.statusCode = 429; res.end("Slow down a moment, then try again."); },
+  },
+};
 
 let cache = null;
 
@@ -92,16 +109,17 @@ function render(q, results) {
 }
 
 module.exports = function handler(req, res) {
-  if (req.method !== "GET" && req.method !== "HEAD") {
-    res.setHeader("Allow", "GET, HEAD");
-    return res.status(405).end();
-  }
+  const admit = guard(req, res, ADMIT);
+  if (!admit) return;
+  if (admit.rateLimited) return admit.replyRate();
+  admit.commitRate();
   const raw = req.query && typeof req.query.q === "string" ? req.query.q : "";
   const q = raw.trim().slice(0, MAX_QUERY);
+  res.statusCode = 200;
   res.setHeader("Content-Type", "text/markdown; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=300");
   res.setHeader("X-Robots-Tag", "noindex");
-  return res.status(200).send(render(q, search(q)));
+  res.end(req.method === "HEAD" ? undefined : render(q, search(q)));
 };
 
 module.exports.search = search;

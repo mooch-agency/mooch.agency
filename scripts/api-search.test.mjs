@@ -7,12 +7,11 @@ const require = createRequire(import.meta.url);
 const handler = require('../api/search.js');
 
 function call(query, method = 'GET') {
-  const res = { headers: {}, code: 0, body: '' };
+  const res = { headers: {}, statusCode: 0, body: '' };
   res.setHeader = (k, v) => { res.headers[k.toLowerCase()] = v; };
-  res.status = (c) => { res.code = c; return res; };
-  res.send = (b) => { res.body = b; return res; };
-  res.end = () => res;
-  handler({ method, query }, res);
+  res.end = (b) => { res.body = b || ''; return res; };
+  handler({ method, query, headers: {} }, res);
+  res.code = res.statusCode;
   return res;
 }
 
