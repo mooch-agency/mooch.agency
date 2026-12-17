@@ -53,7 +53,6 @@ These services process data for us. Several are based in the US, so your data ma
 - **Vercel:** Hosting, analytics, and subscriber storage for Monitoring the Situation. [Vercel privacy notice](https://vercel.com/legal/privacy-notice).
 - **Google:** Google Fonts serves our typefaces, so your browser fetches them from Google, which sees your IP address. Google Workspace runs our email. [Google privacy policy](https://policies.google.com/privacy).
 - **Cal.com:** Discovery call bookings, on its EU instance. [Cal.com privacy policy](https://cal.com/privacy).
-- **Calendly:** Office hours bookings. [Calendly privacy notice](https://calendly.com/legal/privacy-notice).
 - **Notion:** Stores audit requests and Say Less feedback. [Notion privacy policy](https://www.notion.so/notion/Privacy-Policy-3468d120cf614d4c9014c09f6adc9091).
 - **Anthropic:** Powers /deslop, the Say Less demo and our content audits. [Anthropic privacy policy](https://www.anthropic.com/legal/privacy).
 - **OpenAI:** Powers Write like Paul Graham and Samantha. [OpenAI privacy policy](https://openai.com/policies/privacy-policy).
