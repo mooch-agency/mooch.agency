@@ -8,7 +8,7 @@ Agent Experience
 
 L2Beat ranks security. AXBeat ranks agent experience (AX), how well AI can read a protocol’s website and docs on behalf of a user.
 
-We run [Cloudflare’s agent-readiness](https://blog.cloudflare.com/agent-readiness) scan against a protocol’s website and docs. It checks that agent signposts exist, not whether they’re correct. Onchain AX, how well an agent can take onchain actions, is TBD.
+We run the [Cloudflare agent-readiness scanner](https://blog.cloudflare.com/agent-readiness) on a protocol’s website and docs. It checks that signposts for agents exist, not whether the content is correct. Onchain AX, how well an agent can take onchain actions, is TBD.
 
 [What is AX?](https://moochagency.substack.com/p/ax-ux-for-the-other-half-of-the-web) Our essay on agent experience, and why we built AXBeat.
 

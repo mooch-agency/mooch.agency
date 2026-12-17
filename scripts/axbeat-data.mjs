@@ -880,7 +880,7 @@ function staticBoard(data) {
 <p class="eyebrowrow"><span class="eyebrow">Agent Experience</span></p>
 <h1 class="display">How <em>agent friendly</em> is your Layer 2?</h1>
 <p class="lede">L2Beat ranks security. AXBeat ranks agent experience (AX), how well AI can read a protocol’s website and docs on behalf of a user.</p>
-<p class="caveat">We run <a href="https://blog.cloudflare.com/agent-readiness/" rel="noopener">Cloudflare’s agent-readiness</a> scan against a protocol’s website and docs. It checks that agent signposts exist, not whether they’re correct. Onchain AX, how well an agent can take onchain actions, is TBD.</p>
+<p class="caveat">We run the <a href="https://blog.cloudflare.com/agent-readiness/" rel="noopener">Cloudflare agent-readiness scanner</a> on a protocol’s website and docs. It checks that signposts for agents exist, not whether the content is correct. Onchain AX, how well an agent can take onchain actions, is TBD.</p>
 <p class="caveat"><a href="https://moochagency.substack.com/p/ax-ux-for-the-other-half-of-the-web" rel="noopener">What is AX?</a> Our essay on agent experience, and why we built AXBeat.</p>
 </div>
 <div class="tablewrap"><table class="board">
