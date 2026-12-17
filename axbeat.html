@@ -818,7 +818,7 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 <p class="eyebrowrow"><span class="eyebrow">Agent Experience</span></p>
 <h1 class="display">How <em>agent friendly</em> is your Layer 2?</h1>
 <p class="lede">L2Beat ranks security. AXBeat ranks agent experience (AX), how well AI can read a protocol’s website and docs on behalf of a user.</p>
-<p class="caveat">We run <a href="https://blog.cloudflare.com/agent-readiness/" rel="noopener">Cloudflare’s agent-readiness</a> scan against a protocol’s website and docs. It checks that agent signposts exist, not whether they’re correct. Onchain AX, how well an agent can take onchain actions, is TBD.</p>
+<p class="caveat">We run the <a href="https://blog.cloudflare.com/agent-readiness/" rel="noopener">Cloudflare agent-readiness scanner</a> on a protocol’s website and docs. It checks that signposts for agents exist, not whether the content is correct. Onchain AX, how well an agent can take onchain actions, is TBD.</p>
 <p class="caveat"><a href="https://moochagency.substack.com/p/ax-ux-for-the-other-half-of-the-web" rel="noopener">What is AX?</a> Our essay on agent experience, and why we built AXBeat.</p>
 </div>
 <div class="tablewrap"><table class="board">
@@ -1277,22 +1277,17 @@ function hero(o) {
          naming it here is what stops a skim-reader assuming this scan covers
          it, doing the old .caveat paragraph's job in one clause instead of
          its own paragraph. */
-      '<p>We run <a href="https://blog.cloudflare.com/agent-readiness/" rel="noopener">Cloudflare’s ' +
-        "agent-readiness</a> scan against a protocol’s website and docs. It checks that agent signposts " +
-        "exist, not whether they’re correct. Onchain AX, how well an agent can take onchain actions, is " +
-        "TBD. Built on is whatever Cloudflare’s technology detection names, and it misses some " +
-        "sites, so Not detected is a gap in the scan. From the 7 Dec 2026 scan, scores are out of " +
-        "18 checks, up from 17, because Cloudflare added Search for Agents.</p>" +
+      '<p>We run the <a href="https://blog.cloudflare.com/agent-readiness/" rel="noopener">Cloudflare ' +
+        "agent-readiness scanner</a> on a protocol’s website and docs. It checks that signposts for " +
+        "agents exist, not whether the content is correct. Onchain AX, how well an agent can take " +
+        "onchain actions, is TBD.</p>" +
       /* The entry rule, and what happens when ETHBEAT changes a chain. Added
          12 Dec 2026 with Lens in and Ethscriptions archived. */
       "<p>The board is the Layer 2s ETHBEAT (formerly L2Beat) listed as rollups when we set it up in " +
         "September 2026, plus rollups it has added since. A chain it moves to another category stays on, " +
         "because we rank L2s. A chain it archives stays here greyed, with the last scores we published.</p>" +
-      /* The dated sentence above marks a change in Cloudflare's scored total,
-         so a reader comparing a score with an older screenshot knows why the
-         denominator moved. The figure itself is never hardcoded anywhere else:
-         every "x/total" on the page is counted off the baked data. Only the
-         interactive board carries it; the no-JS board's copy is baked by
+      /* Wording is Tahi's (17 Dec 2026). Never change this copy without
+         Tahi's explicit approval. The no-JS board's copy is baked by
          scripts/axbeat-data.mjs (staticBoard) and changes only with a bake. */
     "</div></div>" +
   "</div>";
