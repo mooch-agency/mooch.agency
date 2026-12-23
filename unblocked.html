@@ -431,7 +431,9 @@
   .field.field-switch { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label trail"; row-gap: 0; }
   .field-switch > .label { cursor: pointer; }
   .switch { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
-  .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  /* The invisible checkbox takes the press, so it fills the switch and sits
+     above the track; under it, half the switch ignored clicks. */
+  .switch input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
   .track {
     position: relative;
     flex: none;
