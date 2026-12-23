@@ -5,7 +5,7 @@ name: CI
 #
 # Jobs:
 #   fast         lint + type check + HTML validation + internal/sitemap link check + scripts/check-site.mjs + unit tests
-#   security     secret scanning (gitleaks CLI) + pnpm audit   (runs in parallel with fast)
+#   security     secret scanning (gitleaks CLI), + pnpm audit when dependencies change (parallel with fast)
 #   audit-tests  audit/ unit tests                             (runs in parallel with fast)
 #   a11y-perf    axe-core + Lighthouse CI budgets              (runs after fast)
 #   smoke        Playwright smoke tests of the tool pages      (parallel; skips when no page can change)
@@ -138,6 +138,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # needed to diff against the PR base
 
       # License-free secret scan. gitleaks-action@v2 requires a GITLEAKS_LICENSE
       # for PRIVATE org repos (the action refuses to run without one); the gitleaks
@@ -154,16 +156,37 @@ jobs:
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
           /tmp/gitleaks dir . --no-banner --redact --verbose
 
+      # The audit blocks only PRs that change dependencies. Advisories are
+      # published against packages we already ship, so auditing every PR let a
+      # new one block an unrelated fix. audit-daily.yml checks master instead,
+      # and Dependabot alerts on every repo.
+      - name: Decide whether this PR changes dependencies
+        id: deps
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # Any doubt (no base, or a diff that fails) audits rather than skips.
+          files=$(git diff --name-only "origin/$BASE_REF"...HEAD -- \
+            package.json pnpm-lock.yaml pnpm-workspace.yaml) \
+            || { echo "git diff against origin/$BASE_REF failed; auditing"; files="(unknown)"; }
+          if [ -n "$files" ]; then run=true; else run=false; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "run=$run"
+
       - uses: pnpm/action-setup@v4
+        if: steps.deps.outputs.run == 'true'
         with:
           version: 10
       - uses: actions/setup-node@v4
+        if: steps.deps.outputs.run == 'true'
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - if: steps.deps.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
 
       - name: Audit dependencies
+        if: steps.deps.outputs.run == 'true'
         run: pnpm audit --audit-level=high
 
   # ---------------------------------------------------------------------------
