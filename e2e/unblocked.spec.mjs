@@ -638,6 +638,126 @@ test.describe('unblocked page', () => {
     await ctx.close();
   });
 
+  // Real presses at real points, never check({ force: true }): forcing sets the
+  // input directly, which is how a switch nobody could press once passed.
+  test('Show the words: every part of the switch turns it off and on again', async ({ page }) => {
+    await open(page);
+    const words = page.locator('#words');
+    const settled = () => page.waitForFunction(() => document.getElementById('art').getAttribute('aria-busy') === 'false');
+    const paint = async () => {
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await settled();
+      return page.evaluate(() => document.getElementById('art').toDataURL());
+    };
+    const withWords = await paint();
+    for (const part of ['.switch', '.switch .track', '#words-label']) {
+      await page.locator(part).scrollIntoViewIfNeeded();
+      const b = await page.locator(part).boundingBox();
+      for (const [fx, fy] of [[0.5, 0.5], [0.1, 0.5], [0.9, 0.5], [0.5, 0.1], [0.5, 0.9]]) {
+        const at = `${part} at ${fx}, ${fy}`;
+        await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy);
+        expect(await words.isChecked(), `${at}: off`).toBe(false);
+        expect(await paint() === withWords, `${at}: words gone`).toBe(false);
+        await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy);
+        expect(await words.isChecked(), `${at}: on`).toBe(true);
+        expect(await paint() === withWords, `${at}: words back`).toBe(true);
+      }
+    }
+    // The keyboard, then presses faster than the banner can draw.
+    await words.focus();
+    await page.keyboard.press('Space');
+    await expect(words).not.toBeChecked();
+    await page.keyboard.press('Space');
+    await expect(words).toBeChecked();
+    const b = await page.locator('.switch').boundingBox();
+    for (let i = 0; i < 7; i++) await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await expect(words).not.toBeChecked();
+    expect(await paint() === withWords).toBe(false);
+  });
+
+  test('every control answers a real press and repaints, there and back', async ({ page }) => {
+    const errors = await open(page);
+    const paint = async () => {
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await page.waitForFunction(() => document.getElementById('art').getAttribute('aria-busy') === 'false');
+      return page.evaluate(() => document.getElementById('art').toDataURL());
+    };
+    // Presses the middle of what is on screen for a radio: its label.
+    const press = async (name, value) => {
+      const input = page.locator(`input[name="${name}"][value="${value}"]`);
+      const label = page.locator('label', { has: input });
+      await label.scrollIntoViewIfNeeded();
+      const b = await label.boundingBox();
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      await expect(input, `${name} ${value}`).toBeChecked();
+    };
+    // Out to each value and back to the first: the first look returns exactly.
+    const cycle = async (name, values, distinct) => {
+      const first = await paint(), looks = new Set([first]);
+      for (const v of values.slice(1)) { await press(name, v); looks.add(await paint()); }
+      if (distinct) expect(looks.size, `${name} looks`).toBe(values.length);
+      await press(name, values[0]);
+      expect(await paint() === first, `${name} back to ${values[0]}`).toBe(true);
+    };
+
+    // Braille.
+    await cycle('size', ['linkedin', 'substack', 'x', 'square', 'instagram'], true);
+    await cycle('ground', GROUNDS, false); // Auto matches one of the named grounds
+    await press('ground', 'black');
+    await expect(page.locator('#ground-out')).toHaveText('Black');
+    await press('ground', 'seed');
+    await expect(page.locator('#ground-out')).toHaveText('Auto');
+    await press('res', '2');
+    await expect(page.locator('#spec')).toHaveText('3840 × 2160 PNG');
+    await press('res', '1');
+    await expect(page.locator('#spec')).toHaveText('1920 × 1080 PNG');
+    for (const [id, value] of [['#seed', 'Mind the gap'], ['#tag', ''], ['#tag', 'Notes']]) {
+      const box = page.locator(id), was = await box.inputValue(), before = await paint();
+      await box.click();
+      await box.fill(value);
+      expect(await paint() === before, `${id} "${value}"`).toBe(false);
+      await box.fill(was);
+      expect(await paint() === before, `${id} back`).toBe(true);
+    }
+    await expect(page.locator('#custom-size')).toBeHidden();
+    await press('size', 'custom');
+    for (const [id, typed, kept] of [['#w', '1500', '1500'], ['#h', '900', '900'], ['#w', '10', '320'], ['#h', '9999', '4000']]) {
+      await page.locator(id).fill(typed);
+      await page.locator(id).press('Tab');
+      await expect(page.locator(id)).toHaveValue(kept);
+    }
+    await paint();
+    expect(await page.evaluate(() => [document.getElementById('art').width, document.getElementById('art').height])).toEqual([320, 4000]);
+    await press('size', 'linkedin');
+    await expect(page.locator('#custom-size')).toBeHidden();
+
+    // Bars.
+    await press('style', 'v1');
+    await expect(page.locator('#v1-controls')).toBeVisible();
+    const bars = await paint();
+    await cycle('clusters', ['2', '1', '3', '4', '5', '6'], true);
+    for (const id of ['#scale', '#darkness']) {
+      const slider = page.locator(id), b = await slider.boundingBox();
+      await page.mouse.click(b.x + b.width * 0.2, b.y + b.height / 2);
+      const low = Number(await slider.inputValue()), lowLook = await paint();
+      expect(lowLook === bars, `${id} low`).toBe(false);
+      await page.mouse.click(b.x + b.width * 0.95, b.y + b.height / 2);
+      expect(Number(await slider.inputValue()), id).toBeGreaterThan(low);
+      expect(await paint() === lowLook, `${id} high`).toBe(false);
+      await page.locator('#reset').click();
+      expect(await paint() === bars, `${id} reset`).toBe(true);
+    }
+    await page.locator('#next').click();
+    await expect(page.locator('#variation')).toHaveText('N° 2');
+    expect(await paint() === bars).toBe(false);
+    await page.locator('#prev').click();
+    await expect(page.locator('#variation')).toHaveText('N° 1');
+    expect(await paint() === bars).toBe(true);
+    await press('style', 'v2');
+    await expect(page.locator('#v2-controls')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('switching style keeps your words and swaps untouched defaults', async ({ page }) => {
     await open(page);
     await page.locator('input[name="style"][value="v1"]').check({ force: true });
