@@ -1,0 +1,24 @@
+name: Daily dependency audit
+
+# Audits what master ships, once a day, because advisories appear without any
+# commit. CI (ci.yml) audits only PRs that change dependencies, so a new
+# advisory shows up here instead of blocking unrelated work.
+
+on:
+  schedule:
+    - cron: '17 5 * * *' # 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      # pnpm audit reads the lockfile, so nothing needs installing.
+      - run: pnpm audit --audit-level=high
