@@ -77,6 +77,10 @@ const CLOSE = '</script>';
 const STATIC_OPEN = '<!-- @AXBEAT-STATIC@ -->';
 const STATIC_CLOSE = '<!-- @/AXBEAT-STATIC@ -->';
 
+// The scan date in the nav. It sits outside the static board, so it gets its own
+// slot: the text after the dot, rewritten on every bake.
+const NAV_DATE = /(<span class="state"><span class="dot"><\/span>)([^<]*)(<\/span>)/;
+
 // What the board names in its "Built on" column, in two tiers, because the
 // column now runs on both views and a website has no docs tool to name.
 //
@@ -856,14 +860,20 @@ function scoredCount(view) {
   return { found, total };
 }
 
-function staticBoard(data) {
-  // Pinned to UTC, because this string is baked into the file and then compared
-  // byte for byte by --check. Without it the date follows the machine's zone, so
-  // a scan landing after about 23:00 UTC would render one day here and a
-  // different one in CI, and the check would fail on a page nobody had touched.
-  const when = new Date(data.scannedAt).toLocaleDateString('en-GB', {
-    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+// Pinned to UTC, because this string is baked into the file and then compared
+// byte for byte by --check. Without it the date follows the machine's zone, so
+// a scan landing after about 23:00 UTC would render one day here and a
+// different one in CI, and the check would fail on a page nobody had touched.
+function scanDate(data, month = 'long') {
+  return new Date(data.scannedAt).toLocaleDateString('en-GB', {
+    day: 'numeric', month, year: 'numeric', timeZone: 'UTC',
   });
+}
+// Short month, so the nav stays on one line on the narrowest phones.
+const navDate = (data) => `Scanned ${scanDate(data, 'short')}`;
+
+function staticBoard(data) {
+  const when = scanDate(data);
   // Ranked the way the board opens: checks found on the website view, not
   // Cloudflare's level (see scoredCount above and axbeat.html's own sorted()):
   // the row shows a checks-found count, so it has to sort on that count or a
@@ -948,6 +958,12 @@ function check() {
   const { html, data } = readBaked();
   const problems = [];
   const want = (cond, msg) => { if (!cond) problems.push(msg); };
+
+  const nav = NAV_DATE.exec(html);
+  if (!nav) problems.push('the nav has no scan date slot');
+  else if (nav[2] !== navDate(data)) {
+    problems.push(`the nav says "${nav[2]}" but the baked scan is "${navDate(data)}": rebuild with pnpm axbeat:build`);
+  }
 
   // The static board has to still be the board. Regenerating it from the baked
   // data and comparing is the only check that catches the failure that matters:
@@ -1191,9 +1207,12 @@ if (CHECK) {
       '   the weekly scan commits straight to main, so a stale clone rebuilds a stale board)'
     );
   }
-  const { html } = readBaked();
+  const { html: page } = readBaked();
   const prevData = PREV_ARG ? readBaked(path.resolve(ROOT, PREV_ARG)).data : readBaked().data;
   const data = movesFrom(build(scanPath, prevData), prevData);
+
+  if (!NAV_DATE.test(page)) die('axbeat.html has no scan date slot in the nav');
+  const html = page.replace(NAV_DATE, `$1${navDate(data)}$3`);
 
   // The static board first, so the offsets of the data block are still valid
   // when we splice it. Both are written in one pass: a page carrying a new scan
