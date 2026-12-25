@@ -66,6 +66,7 @@
     --muted:#9a9aa1; --muted-small:#a9a9b0;
     --hairline:#2b2b2e; --hairline-focus:#5b5b61;
     --error:#ff8080; --success:#5cc98d;
+    --success-wash:color-mix(in srgb, var(--success) 14%, transparent);
     --band:#191a1c;
     --hi:color-mix(in srgb, var(--claude) 20%, transparent);
   }
@@ -550,7 +551,7 @@ table.board td.detail { background:var(--surface); padding:0; }
 .checkcol-missing .checkhead::before { background:none; border:1px solid var(--success); }
 .checklist { list-style:none; margin:0; padding:0; font-size:12px; line-height:1.7; }
 .checklist li {
-  display:flex; justify-content:space-between; gap:10px;
+  display:flex; justify-content:space-between; align-items:center; gap:10px;
   border-bottom:1px dotted var(--hairline); padding:2px 0;
 }
 .checklist li .v {
@@ -558,9 +559,20 @@ table.board td.detail { background:var(--surface); padding:0; }
 }
 /* Flipped from the tick-mark version on purpose (Tahi's call): Found is the
    settled state, so it takes the full-strength ink; Missing is what still
-   needs doing, so it recedes rather than nags. The status value stays
-   var(--muted-small) either way, so it never competes with the name. */
+   needs doing, so it recedes rather than nags. A Found value sits in a green
+   tag so the column reads as checked off (Tahi, 25 Dec); a Missing value
+   stays plain var(--muted-small). A check baked with no value gets no tag,
+   or it would draw as an empty sliver. */
 .checkcol-found .checklist li .name { color:var(--ink); }
+.checkcol-found .checklist li .v:not(:empty) {
+  color:var(--success); background:var(--success-wash);
+  border-radius:99px; padding:1px 8px; line-height:1.5;
+}
+/* Monospace faces carry uneven space above and below, which leaves the value
+   sitting high in its tag. Trimming to the letters centres it in any font. */
+@supports (text-box:trim-both cap alphabetic) {
+  .checkcol-found .checklist li .v:not(:empty) { text-box:trim-both cap alphabetic; padding:5px 8px; }
+}
 .checkcol-missing .checklist li .name { color:var(--muted); }
 /* Unconfirmed: checks Cloudflare could not answer (unconfirmedBlock). Not
    scored either way, so a group of their own under Missing, a dashed dot, a
