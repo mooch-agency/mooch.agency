@@ -559,21 +559,23 @@ table.board td.detail { background:var(--surface); padding:0; }
 }
 /* Flipped from the tick-mark version on purpose (Tahi's call): Found is the
    settled state, so it takes the full-strength ink; Missing is what still
-   needs doing, so it recedes rather than nags. A Found value sits in a green
-   tag so the column reads as checked off (Tahi, 25 Dec); a Missing value
-   stays plain var(--muted-small). A check baked with no value gets no tag,
-   or it would draw as an empty sliver. */
+   needs doing, so it recedes rather than nags.
+   Every value sits in a tag (Tahi, 25 Dec): green for Found, quiet grey for
+   Missing, a dashed outline for Unconfirmed, like its dot. No red: missing is a to-do, not an error. A check baked with no
+   value gets no tag, or it would draw as an empty sliver. */
 .checkcol-found .checklist li .name { color:var(--ink); }
-.checkcol-found .checklist li .v:not(:empty) {
-  color:var(--success); background:var(--success-wash);
-  border-radius:99px; padding:1px 8px; line-height:1.5;
+.checkcol-missing .checklist li .name { color:var(--muted); }
+.checklist li .v:not(:empty) {
+  background:var(--neutral-wash); border-radius:99px; padding:1px 8px; line-height:1.5;
 }
+.checkcol-found .checklist li .v:not(:empty) { color:var(--success); background:var(--success-wash); }
+/* outline, not border, so the dashed tag stays the same size as the others. */
+.unconfgroup .checklist li .v:not(:empty) { background:none; outline:1px dashed var(--muted); outline-offset:-1px; }
 /* Monospace faces carry uneven space above and below, which leaves the value
    sitting high in its tag. Trimming to the letters centres it in any font. */
 @supports (text-box:trim-both cap alphabetic) {
-  .checkcol-found .checklist li .v:not(:empty) { text-box:trim-both cap alphabetic; padding:5px 8px; }
+  .checklist li .v:not(:empty) { text-box:trim-both cap alphabetic; padding:5px 8px; }
 }
-.checkcol-missing .checklist li .name { color:var(--muted); }
 /* Unconfirmed: checks Cloudflare could not answer (unconfirmedBlock). Not
    scored either way, so a group of their own under Missing, a dashed dot, a
    one-line explanation, and "no answer" where a value would be (Tahi, 14 Dec). */

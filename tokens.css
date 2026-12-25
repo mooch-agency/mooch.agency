@@ -33,6 +33,7 @@
   --error-dark: #ff453a;      /* Error text on black (the /creditcards subscribe band), ~5.7:1 */
   --success: #0a7d3f;
   --success-wash: color-mix(in srgb, var(--success) 8%, transparent);  /* Tint behind a --success label (AXBeat's Found tags). 8% keeps the label above 4.5:1 on --surface */
+  --neutral-wash: color-mix(in srgb, var(--ink) 7%, transparent);  /* Its grey partner, behind a --muted-small label (AXBeat's Missing tags) */
 
   /* Elevation. Shadow-as-border: a 1px ring plus two soft lift layers,
      for cards/buttons that currently fake depth with a solid border.
