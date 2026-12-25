@@ -233,6 +233,9 @@ function flattenChecks(agentReadiness) {
 const HTTP_STATUS_KEYS = new Set([
   'robotsTxt', 'sitemap', 'apiCatalog', 'authMd', 'mcpServerCard',
   'a2aAgentCard', 'agentSkills', 'oauthDiscovery', 'oauthProtectedResource', 'ard',
+  // Added 25 Dec 2026. Cloudflare started scoring these on 2 Nov and 7 Dec, and
+  // until then both were in neither family, so every row showed a blank value.
+  'personalAgentProtocol', 'searchForAgents',
 ]);
 
 // Which path each check is actually asking for. A check's evidence is not
@@ -259,6 +262,10 @@ const TARGET_PATHS = {
   oauthDiscovery: /openid-configuration|oauth-authorization-server/i,
   oauthProtectedResource: /\/\.well-known\/oauth-protected-resource/i,
   ard: /ai-catalog/i,
+  personalAgentProtocol: /\/\.well-known\/poppy/i,
+  // A site can advertise its own search address, so this also takes any fetch
+  // carrying a q= query, not only the well-known path.
+  searchForAgents: /\/\.well-known\/search|[?&]q=/i,
 };
 
 // The status shown is the one the check's own target answered with. Two things
@@ -353,6 +360,10 @@ function wordFrom(key, message) {
 // is what 'invalid' already means here.
 const FAIL_2XX_RULES = [
   [/returned HTML instead of/i, 'html'],
+  // Search for Agents: "returned an HTML page instead of search results", and
+  // "returned a page instead of search results" for a Markdown answer.
+  [/returned an HTML page instead of/i, 'html'],
+  [/returned a page instead of/i, 'invalid'],
   [/^No .*(found|metadata)/i, 'absent'],
   [/not found/i, 'absent'],
   [/exists but/i, 'invalid'],
@@ -384,6 +395,11 @@ function checkValueFrom(key, check) {
     const v = wordFrom(key, check.message);
     if (v === null) die(`unrecognised ${key} message, so its panel value cannot be read: "${check.message}"`);
     return v;
+  }
+  // A scored check in neither family is one Cloudflare has added since. It
+  // still publishes, with a blank value, so say so rather than hold the week.
+  if ((check.status === 'pass' || check.status === 'fail') && !PAYMENT_KEYS.includes(key)) {
+    console.warn(`axbeat-data: ${key} has no panel value; add it to HTTP_STATUS_KEYS or WORD_RULES`);
   }
   return null;
 }
