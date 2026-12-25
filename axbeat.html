@@ -719,9 +719,7 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 .strip .here { color:var(--muted-small); }
 .strip .state { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
 /* The freshness dot, moved here from the hero's eyebrow row 18 Sep (see
-   hero()'s comment): same size and colour as before, just living next to
-   the claim it actually backs ("Scanning weekly") instead of a separate
-   line with a date on it. */
+   hero()'s comment). The date beside it is baked by scripts/axbeat-data.mjs. */
 .strip .state .dot { width:6px; height:6px; border-radius:50%; background:var(--success); display:inline-block; flex:none; }
 
 /* The no-JS board's "how it works" fact: no disclosure to tuck it behind
@@ -795,6 +793,11 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .seg button { padding:10px 11px; }
   .find input { padding:13px 11px; }
 }
+/* Narrow phones: tighter tracking keeps the name and the scan date on one line
+   down to 320px, "Sept" included. */
+@media (max-width:389px) {
+  .strip { gap:8px; letter-spacing:.04em; }
+}
 
 @media print {
   .strip, .colophon, .controls { display:none; }
@@ -808,7 +811,7 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 
 <header class="strip">
   <span class="nameplate"><a href="/">Mooch</a> &nbsp;/&nbsp; <span class="here">AXBeat</span></span>
-  <span class="state"><span class="dot"></span>Scanning weekly</span>
+  <span class="state"><span class="dot"></span>Scanned 21 Dec 2026</span>
 </header>
 
 <main>
@@ -817,8 +820,7 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
        What sits between the markers below is baked into the file by
        scripts/axbeat-data.mjs: the headline and a plain table of every chain
        with both scores, the scan date carried in the table's screen-reader
-       caption rather than shown (no visible date, Tahi's call, 29 Sep 2026;
-       the nav's "Scanning weekly" is the freshness signal). It is what
+       caption (readers see it in the nav, baked in the same pass). It is what
        anything that does not run JavaScript reads, which on a page arguing
        that agents should be able to read your site is not an edge case, it is
        the argument. It is generated from the same block the interactive board
@@ -1256,13 +1258,7 @@ function missingLink(where) {
 
 /* --- shared page furniture --------------------------------------------------- */
 /* The fold, in order: eyebrow, headline, lede, then the "How it works" pill
-   and what it discloses. The scan date used to sit right-justified against
-   the eyebrow here (dot plus "Scanned 18 September 2026"); dropped 18 Sep on
-   Tahi's call, a second freshness signal next to the nav's own "Scanning
-   weekly" was one too many. The dot moved to the nav instead (see .strip
-   .state below); the date itself stays machine-readable in the no-JS
-   board's table caption, baked by scripts/axbeat-data.mjs, just no longer
-   spelled out for a human reader here.
+   and what it discloses. The scan date lives in the nav, not here.
    Frontloads only what a first-time reader needs before scrolling. The
    disclosure holds the method in one paragraph plus the missing-chain link;
    anything about one chain lives in that chain's own row panel, not here.
