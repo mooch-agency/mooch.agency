@@ -869,7 +869,7 @@ function scanDate(data, month = 'long') {
     day: 'numeric', month, year: 'numeric', timeZone: 'UTC',
   });
 }
-// Short month, so the nav stays on one line on the narrowest phones.
+// Short month, so the nav stays on one line on phones from 360px up.
 const navDate = (data) => `Scanned ${scanDate(data, 'short')}`;
 
 function staticBoard(data) {
