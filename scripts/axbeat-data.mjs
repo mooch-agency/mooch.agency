@@ -870,7 +870,7 @@ function scanDate(data, month = 'long') {
   });
 }
 // Short month, so the nav stays on one line on phones.
-const navDate = (data) => `Last scan: ${scanDate(data, 'short')}`;
+const navDate = (data) => `Scanned ${scanDate(data, 'short')}`;
 
 function staticBoard(data) {
   const when = scanDate(data);
