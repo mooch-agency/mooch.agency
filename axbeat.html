@@ -793,6 +793,11 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .seg button { padding:10px 11px; }
   .find input { padding:13px 11px; }
 }
+/* Narrow phones: tighter tracking keeps the name and the scan date on one line
+   down to 320px, "Sept" included. */
+@media (max-width:389px) {
+  .strip { gap:8px; letter-spacing:.02em; }
+}
 
 @media print {
   .strip, .colophon, .controls { display:none; }
@@ -806,7 +811,7 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 
 <header class="strip">
   <span class="nameplate"><a href="/">Mooch</a> &nbsp;/&nbsp; <span class="here">AXBeat</span></span>
-  <span class="state"><span class="dot"></span>Scanned 21 Dec 2026</span>
+  <span class="state"><span class="dot"></span>Last scanned 21 Dec 2026</span>
 </header>
 
 <main>
