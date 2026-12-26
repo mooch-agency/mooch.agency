@@ -929,9 +929,9 @@ ${list.map((r, i) => {
     `<span class="brand">${esc(r.name)}</span><span class="archtag">Archived</span></span><span class="brandurl">${esc(r.site.url)}</span></td>` +
     `<td><span class="snum">${r.site.found}/${r.site.total}</span> ${esc(r.site.levelName)}</td>` +
     `<td><span class="snum">${r.docs.found}/${r.docs.total}</span> ${esc(r.docs.levelName)}</td></tr>`).join('')}
-</tbody></table></div>${(data.archived || []).map((r) => `
-<p class="archnote">${esc(r.name)}: ${esc(r.note)} Last scores from the ${esc(new Date(r.scannedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))} scan.</p>`).join('')}${data.prev ? `
-<p class="movekey">▲▼ Change in rank since the ${esc(prevWhen)} scan.</p>` : ''}
+</tbody></table></div>
+<aside class="askband"><div><p class="askband-h">Get the full report</p><p>Get the full AXBeat report for your L2 with what to fix first.</p></div><a class="pill" href="mailto:hey@mooch.agency?subject=AXBeat%3A%20report%20request">Get your report <span class="arrow" aria-hidden="true">→</span></a></aside>
+<p class="boardfoot"><a class="secondary" href="/ax-task-test">Talk to us about fixing your AX</a></p>
 </div>`;
 }
 

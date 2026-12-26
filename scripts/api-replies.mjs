@@ -77,6 +77,8 @@ export const axbeatLead = {
     // Passes the page's own check (text either side of an @) but not the
     // endpoint's: a local part may not start with a dot.
     syntax: { email: '.dev@base.org', status: 400, body: { ok: false, error: 'email', reason: 'syntax' } },
+    // Not a whole domain. Must not fall through to the blocklist's answer.
+    domain: { email: 'dev@base', status: 400, body: { ok: false, error: 'email', reason: 'domain' } },
     // On Mailchecker's disposable-address list.
     blocklist: { email: 'dev@mailinator.com', status: 400, body: { ok: false, error: 'email', reason: 'blocklist' } },
     // A domain that takes no mail. The unit test fakes the DNS lookup to say
@@ -85,6 +87,10 @@ export const axbeatLead = {
   },
   // Our side failing on an address that passed: Notion refused the write.
   storeFailure: { status: 502, body: { ok: false, error: 'store' } },
+  // The same on a preview deployment, which holds no keys on purpose.
+  previewFailure: { status: 502, body: { ok: false, error: 'store', reason: 'preview' } },
   // Over the per-IP cap of five a minute.
   rateLimited: { status: 429, body: { ok: false, error: 'rate' } },
+  // Over the cap for one email domain, or for the whole day.
+  dailyLimited: { status: 429, body: { ok: false, error: 'rate', reason: 'daily' } },
 };

@@ -1,7 +1,7 @@
 // Vercel serverless function: AXBeat's report request.
 //
-// The board's only lead form lives inside each opened row (axbeat.html's
-// rowCta). It takes one field, a whole work email address, and posts it with
+// The board's lead form lives inside each opened row and under the board (axbeat.html's
+// leadForm). It takes one field, a whole work email address, and posts it with
 // the opened row's chain name (added 12 Dec 2026, so the alert says which
 // report was asked for). The chain is a display label only: it is cleaned,
 // never checked against the board, and a lead without one is still taken. This writes one row to the same Notion "Inbound
@@ -131,7 +131,14 @@ function domainOrGlobalLimited(domain) {
 // The local part only. No @, no spaces, no routing tricks, and short enough that
 // nothing downstream has to think about length.
 function localPartOk(s) {
-  return typeof s === "string" && /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}$/.test(s) && !s.startsWith(".") && !s.endsWith(".");
+  return typeof s === "string" && /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}$/.test(s) && !s.startsWith(".") && !s.endsWith(".") && !s.includes("..");
+}
+
+// A whole domain: dot-separated labels and a real ending. Asked before the
+// blocklist, because Mailchecker answers false for a malformed address too,
+// and "dev@base" was being told that base is a throwaway email service.
+function domainOk(s) {
+  return s.length <= 253 && /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(s);
 }
 
 // The opened row's chain name, as a label for people to read. Display names
@@ -223,6 +230,9 @@ const handler = async (req, res) => {
   if (!localPartOk(local)) {
     return res.status(400).json({ ok: false, error: "email", reason: "syntax" });
   }
+  if (!domainOk(domain)) {
+    return res.status(400).json({ ok: false, error: "email", reason: "domain" });
+  }
   const email = `${local}@${domain}`;
   if (!Mailchecker.isValid(email)) {
     return res.status(400).json({ ok: false, error: "email", reason: "blocklist" });
@@ -233,7 +243,8 @@ const handler = async (req, res) => {
 
   // Validated: this submission now costs per-IP quota, and only now.
   admit.commitRate();
-  if (domainOrGlobalLimited(domain)) return res.status(429).json({ ok: false, error: "rate" });
+  // "daily" so the page doesn't promise that a minute's wait will clear it.
+  if (domainOrGlobalLimited(domain)) return res.status(429).json({ ok: false, error: "rate", reason: "daily" });
 
   const chain = chainLabel(body.chain);
   const key = clientKey(body);
@@ -271,6 +282,11 @@ const handler = async (req, res) => {
 
   if (notionError && !alerted) {
     const status = isNotionTimeout(notionError) ? 504 : 502;
+    // Preview deployments hold no keys on purpose, so every request there ends
+    // here. Saying so stops a tester reading it as the live form being broken.
+    if (process.env.VERCEL_ENV === "preview") {
+      return res.status(status).json({ ok: false, error: "store", reason: "preview" });
+    }
     return res.status(status).json({ ok: false, error: "store" });
   }
 

@@ -41,6 +41,9 @@
      theme block at the end of this file swaps in a light ring. */
   --shadow-border: 0px 0px 0px 1px rgba(0, 0, 0, 0.06), 0px 1px 2px -1px rgba(0, 0, 0, 0.06), 0px 2px 4px 0px rgba(0, 0, 0, 0.04);
   --shadow-border-hover: 0px 0px 0px 1px rgba(0, 0, 0, 0.08), 0px 1px 2px -1px rgba(0, 0, 0, 0.08), 0px 2px 4px 0px rgba(0, 0, 0, 0.06);
+  /* For the rare thing that floats over the page (AXBeat's report card). Pair it
+     with a --hairline border, which is what holds the edge on a dark ground. */
+  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.18);
   /* A hairline ring on images (avatars), pure black at low alpha so it never
      reads as a tinted edge. Flips to white in the dark theme. */
   --outline-image: 0 0 0 1px rgba(0, 0, 0, 0.1);

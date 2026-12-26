@@ -156,6 +156,15 @@ card axbeat \
   --domain "mooch.agency/axbeat" \
   --scale 1.15
 
+# Mooch's paid offer. No price on the card, for the same
+# reason as the board's chain count: artwork outlives a change.
+card ax-task-test \
+  --eyebrow "AX Task Test" \
+  --title "Fix your AX. *Grow* your chain." \
+  --subtitle "We find the gaps in your agent experience\nand help you plug them in 1 week." \
+  --domain "mooch.agency/ax-task-test" \
+  --scale 0.85
+
 echo "Selected work"
 
 card gov-uk \

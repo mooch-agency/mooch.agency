@@ -27,13 +27,13 @@
 <meta name="twitter:description" content="AXBeat ranks the top 22 Layer 2s on how easily an AI agent can read their website and docs, using Cloudflare's agent-readiness scan.">
 <meta name="twitter:image" content="https://mooch.agency/og-axbeat.png?v=1e17d298">
 <meta name="twitter:image:alt" content="How agent friendly is your Layer 2? Ethereum L2s ranked by how well agents can read their website and docs.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/motion.css">
 <link rel="stylesheet" href="/ui.css">
 <style>
+/* Self-hosted: Google's stylesheet blocks first paint. docs/axbeat-notes.md, note 24. */
+@font-face { font-family:'Instrument Serif'; font-style:normal; font-weight:400; font-display:swap; src:url('/fonts/InstrumentSerif-Regular.woff2') format('woff2'); }
+@font-face { font-family:'Instrument Serif'; font-style:italic; font-weight:400; font-display:swap; src:url('/fonts/InstrumentSerif-Italic.woff2') format('woff2'); }
 /* ============================================================================
    AXBeat, mooch.agency/axbeat.
 
@@ -98,7 +98,7 @@ button, input { font-family:inherit; }
   /* The disclosures hide their content with a delayed visibility flip. Without
      this the content would stay unreadable for a third of a second after it
      has already finished opening. */
-  .morewrap > .morein, .detwrap > .detin { transition-delay:0s !important; }
+  .morewrap > .morein, .detwrap > .detin, .rcard { transition-delay:0s !important; }
 }
 
 /* --- disclosure (shared) ------------------------------------------------ */
@@ -147,6 +147,69 @@ button, input { font-family:inherit; }
 }
 .essaylink:hover, .essaylink:focus-visible { color:var(--ink); text-decoration-color:var(--ink); }
 .boardfoot { margin-top:16px; }
+/* The report ask under the board, the page's main action. */
+.askband {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:20px 32px;
+  margin-top:40px; padding:clamp(24px,3vw,36px); border-radius:12px;
+  background:var(--surface); box-shadow:var(--shadow-border);
+}
+.askband p { text-wrap:balance; }
+.askband .askband-h { font-family:var(--serif); font-size:clamp(28px,3vw,38px); line-height:1.05; letter-spacing:-.01em; margin-bottom:6px; }
+.askband .pill { text-decoration:none; }
+.askband-form { flex:0 1 460px; min-width:0; }
+/* The floating report card (Tahi, 26 Dec 2026), in place of a button in the
+   hero: a first-time reader doesn't know what the report is yet. It waits until
+   they're into the board, and shows the report as well as naming it. See
+   reportCard() for when it comes and goes. */
+.rcard {
+  position:fixed; right:24px; bottom:24px; z-index:20; width:400px;
+  display:grid; grid-template-columns:112px minmax(0,1fr); gap:24px; align-items:center; padding:24px;
+  background:var(--surface); border:1px solid var(--hairline); border-radius:16px; box-shadow:var(--shadow-float);
+  opacity:0; visibility:hidden; transform:translateY(12px);
+  transition:opacity var(--t-settle) var(--ease-decide), transform var(--t-settle) var(--ease-decide),
+    visibility 0s var(--t-settle);
+}
+.rcard[data-on="true"] { opacity:1; visibility:visible; transform:none; transition-delay:0s; }
+.rcard-text { display:grid; gap:8px; justify-items:start; }
+.rcard-text .pill { margin-top:8px; }
+.rcard-h { font-family:var(--serif); font-size:28px; line-height:1.05; letter-spacing:-.01em; padding-right:24px; text-wrap:balance; }
+.rcard-text p:not(.rcard-h) { font-size:14px; line-height:1.45; text-wrap:balance; }
+.rcard-form { grid-column:1/-1; }
+.rcard-form .mailfield input { font-size:16px; } /* under 16px, iOS zooms the page into the field */
+/* Stacked, with what went wrong right under the field it's about. */
+.rcard-form form.mail { display:grid; gap:12px; }
+.rcard-form .mailfield { padding:2px 14px; }
+.rcard-form .pill { order:1; }
+.rcard-form .said { text-wrap:balance; }
+.rcard-form .said:empty { display:none; }
+/* Open, the text loses its button, so the drawing shrinks to match it. */
+.rcard[data-open="true"] .rsheet { height:112px; overflow:hidden; }
+.rcard-x {
+  appearance:none; position:absolute; top:4px; right:4px; width:44px; height:44px; padding:0;
+  border:0; border-radius:12px; background:none; color:var(--muted-small); font-size:20px; line-height:1; cursor:pointer;
+}
+.rcard-x:hover { color:var(--ink); }
+/* A drawing of the report's front page: a rank, a score bar, three fixes. */
+.rsheet {
+  height:150px; padding:10px 9px; display:grid; gap:6px; align-content:start;
+  background:var(--paper); color:var(--ink); border-radius:4px; box-shadow:var(--shadow-border-hover);
+  transform:rotate(-3deg); font-size:8px; line-height:1.2;
+}
+.rsheet b { font-family:var(--serif); font-weight:400; font-size:14px; line-height:1; }
+.rsheet i { display:block; height:5px; border-radius:2px; background:var(--hairline); }
+.rsheet .full { width:85%; }
+.rsheet .got { width:45%; background:var(--success); }
+.rsheet span { display:grid; grid-template-columns:8px 1fr; gap:4px; align-items:center; }
+@media (prefers-color-scheme: dark) {
+  /* Still a sheet of paper on a dark page. */
+  .rsheet { background:var(--ink); color:var(--paper); }
+  .rsheet i:not(.got) { background:var(--muted); }
+}
+@media (max-width:720px) {
+  .rcard { left:12px; right:12px; bottom:12px; width:auto; grid-template-columns:92px minmax(0,1fr); gap:20px; padding:20px; }
+  .rsheet { height:128px; }
+  .rcard[data-open="true"] .rsheet { height:124px; }
+}
 /* .detwrap (below) is the same recipe wrapped around an opened row. */
 /* margin-top only applies once open, so the hero's "How it works" pill and
    the per-row "Show N more" toggle both keep their own tight padding when
@@ -178,21 +241,7 @@ button, input { font-family:inherit; }
    one-off. 24px/gap 10px match those two exactly. */
 .eyebrowrow .eyebrow { display:inline-flex; align-items:center; gap:10px; }
 .eyebrowrow .eyebrow::before { content:''; width:24px; height:1px; background:var(--ink); flex:none; }
-/* --- band: one measure, shared with every other page --------------------
-   One band now (hero plus board), between the strip and the colophon, styled
-   exactly like index.html's .section: house rhythm for vertical air, --pad-x
-   for the gutter, a hairline underneath to mark the next band starting. The
-   CTA band and the method-notes band it also used to carry are both gone, the
-   first into each opened row and the second behind the hero's own "How it
-   works" disclosure. Kept as a class rather than folded into the section: the
-   no-JS board baked above uses it too. Used to be a flat
-   clamp() that boxed the whole page's content narrower than the hero text
-   sitting above it in .strip; --pad-x here matches that hero's own gutter
-   instead, so the two share a left edge.
-   max-width adds the gutter back on both sides (box-sizing:border-box) so
-   the CONTENT measure still caps at --max, the same as .section-inner does
-   with a separate element: one box does both jobs here because .pad has no
-   spare wrapper to split them across. */
+/* Band: one measure, shared with every other page. Why: docs/axbeat-notes.md, note 1. */
 .pad {
   box-sizing: border-box;
   max-width: calc(var(--max) + 2 * var(--pad-x));
@@ -279,16 +328,7 @@ h1.display, .display {
 .findnote { font-family:var(--mono); font-size:11px; color:var(--muted-small); letter-spacing:.06em; }
 
 /* --- board table --------------------------------------------------------- */
-/* overflow-y:visible does not work here: the spec forces both axes into the
-   same visible/non-visible category when only one is set, so overflow-x:auto
-   alone was already computing overflow-y as auto, and a table 22 rows tall
-   accumulates enough subpixel rounding (measured 14px on this scan) to trip
-   it, painting a near-invisible vertical scrollbar nobody asked for.
-   overflow-y:clip is the value the spec exempts from that pairing, so it does
-   not get coerced to auto: the stray 14px is clipped instead of scrolled,
-   which costs nothing since it was rounding noise, not content. Horizontal
-   scroll is the only thing this wrapper is for, on a narrow phone the table
-   itself doesn't collapse for. */
+/* overflow-y:visible does not work here. Why: docs/axbeat-notes.md, note 2. */
 .tablewrap { margin-top:14px; overflow-x:auto; overflow-y:clip; border-top:1px solid var(--hairline); }
 table.board { width:100%; border-collapse:collapse; font-size:14px; }
 table.board th, table.board td {
@@ -314,7 +354,6 @@ table.board tr.archived .brand { font-weight:400; }
 table.board tr.archived .chainlogo,
 table.board tr.archived .barmeter { filter:grayscale(1); opacity:.5; }
 .archtag { margin-left:8px; font-family:var(--mono); font-size:9.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted-small); }
-.archnote { font-size:12px; color:var(--muted-small); margin-top:8px; }
 table.board tr.row.hit { background:var(--hi); box-shadow:inset 3px 0 0 var(--claude); }
 /* The whole row is the hit target. The chevron stays the real button, so the
    row keeps its table semantics and the control keeps its aria state; a click
@@ -335,18 +374,7 @@ table.board tr.row:focus-visible {
 /* line-height:1 keeps the name's own text tight; it does not, on its own,
    centre the row (see .chainname below for the part that does). */
 .brand { font-weight:600; letter-spacing:-.01em; line-height:1; }
-/* Chain mark beside the name. Every vendored logo (axbeat-logos/) already
-   carries its own brand-colour backdrop (a filled square or circle baked into
-   the PNG, per L2Beat's icon set), so it reads the same on the paper and the
-   dark start-screen without a second dark-mode treatment; the radius here just
-   softens the few square ones to match the page's own 7px pill/tag corners.
-   display:flex + width:fit-content, not inline-flex: as an inline-level box
-   this sat on the row's text baseline, which the body's 1.5 line-height
-   parks a couple of px above the row's true middle (measured -2.8px against
-   .rank and .score, both already block-level for the same reason). A
-   block-level flex box has no baseline to sit on, so table.board td's own
-   vertical-align:middle centres it directly instead, matching .score exactly;
-   width:fit-content stops the now-block box stretching to the cell's width. */
+/* Chain mark beside the name. Why: docs/axbeat-notes.md, note 3. */
 .chainname { display:flex; width:fit-content; align-items:center; gap:8px; }
 .chainlogo { width:20px; height:20px; border-radius:6px; flex-shrink:0; display:block; }
 .brandurl { display:block; font-family:var(--mono); font-size:11px; color:var(--muted-small); margin-top:2px; }
@@ -359,117 +387,36 @@ table.board tr.row:focus-visible {
    (about 5.6:1 light, 9.2:1 dark) without hardcoding a second colour. */
 .fnmark { font-size:10px; vertical-align:super; color:color-mix(in srgb, var(--claude) 65%, var(--ink)); margin-left:2px; font-family:var(--mono); }
 
-/* score: a segmented bar, one tick per scored check, filled left to right in
-   --success up to how many that host passed and --pip-off past it (concept 04
-   in the lo-fi score/16 mocks, Tahi's pick over thirteen alternatives on 17
-   Sep, replacing the five-slice pie that showed Cloudflare's level instead).
-   This is the one colour on the whole board, and deliberately: a check
-   passing or failing is a genuine pass/fail, unlike AI Rules a few columns
-   over, which says who a site addresses and never whether they are welcome
-   (see the AI Rules comment below .platpill). One is a result, the other is
-   a fact, and only the result gets green. Real SVG <rect>s rather than a
-   striped background or a conic-gradient, so the shape survives print and
-   engines that skip gradients. The category breakdown
-   still belongs to the opened panel below, not this cell, which only has to
-   say how many of the host's scored checks passed.
-   The number beside the bar changed meaning along with it: it used to be
-   Cloudflare's level out of 5 (still baked, still named in the sr text below,
-   just no longer the headline figure); it now reads "found/total" against
-   this host's own count of scored checks (scoredChecks() below), the same
-   figure the opened panel already prints as "Found x/16".
-   line-height:1 on both the cell and the numeral, plus the svg's own fixed
-   box, is what actually centres the bar against the numeral and the row's
-   chain name: without it the font's own leading pushed the numeral a couple
-   of px below the bar's optical middle. */
-/* display:flex, not inline-flex, and that is the whole centring fix. As an
-   inline box this sat on the line's text baseline, which a flex box holding
-   the svg and 13px text resolves a couple of px above where a plain text cell
-   does, so the score rode high against the chain name beside it. A block-level
-   flex box has no baseline to sit on: the cell's own vertical-align:middle
-   centres it, measured at 0.25px off .brand across every row, and no magic
-   number is carried. Unchanged by the pie-to-bar swap: the fix is about the
-   flex box having no baseline, not about the svg's own size. */
+/* The score bar. Why: docs/axbeat-notes.md, note 4. */
+/* display:flex, not inline-flex, which is the centring fix. Why: docs/axbeat-notes.md, note 5. */
 .score { display:flex; align-items:center; gap:9px; white-space:nowrap; line-height:1; }
 .barmeter { flex-shrink:0; display:block; }
 .snum { font-family:var(--mono); font-size:13px; font-variant-numeric:tabular-nums; line-height:1; }
 
-/* --- rank moves --------------------------------------------------------------
-   Where the chain sat on the last published board, as a triangle and a count
-   right after the score: ▲3 up three places, ▼4 down four, nothing when it held
-   its place. Baked as row.was (see movesFrom in scripts/axbeat-data.mjs), and a
-   RANK move, not a checks delta: positions are what a reader compares (Tahi's
-   call, 5 Nov 2026, over a checks +/- and a ghost tick in the bar).
-   Chosen from four mocks on 5 Nov: a marker beside the rank digit read as
-   invisible even at 12px; a separate Move column squeezed the chain name to
-   "Optimis" on a phone; this sits in the score cell's spare room instead.
-   Green and red are a second use of the board's one colour (see the score
-   comment above): accepted, because a rank move is a result, like a pass.
-   margin-left:auto pins every marker to the cell's right edge (Tahi, 16 Nov
-   2026): beside the number it drifted left on a shorter score ("6/17" vs
-   "13/17"), so the column of markers read ragged. */
+/* Rank moves. Why: docs/axbeat-notes.md, note 6. */
 .mv { margin-left:auto; font-family:var(--mono); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1; white-space:nowrap; }
 .mv-up { color:var(--success); }
 .mv-down { color:var(--error); }
 .mv-new { font-size:9.5px; font-weight:400; text-transform:uppercase; letter-spacing:.08em; color:var(--muted-small); }
-.movekey { font-size:12px; color:var(--muted-small); margin-top:8px; }
 
 
-/* The builder name as a bordered tag, not loose mono text: it is a different
-   kind of fact from the chain name and the url above it, and the outline is
-   what separates it from the rest of the row's copy at a glance.
-   display:flex + width:fit-content, not inline-block, for the same reason as
-   .chainname above: inline-block baseline-aligns to the row's 1.5 line-height
-   strut and rode 2.8px above the row's true middle. Block-level removes the
-   baseline entirely and lets the td's own vertical-align:middle centre it. */
+/* The builder name as a bordered tag, not loose mono text. Why: docs/axbeat-notes.md, note 7. */
 .platpill {
   display:flex; width:fit-content; align-items:center;
   font-family:var(--mono); font-size:11px; color:var(--muted-small);
   border:1px solid var(--hairline); border-radius:7px; padding:4px 10px; white-space:nowrap;
   max-width:100%; overflow:hidden; text-overflow:ellipsis;
 }
-/* AI Rules, read off what robots.txt says to AI crawlers specifically. No
-   .aipill of its own: it takes .platpill's tag as-is, deliberately, because
-   this is the same kind of column as Built on now, an observed fact about
-   the host with no tier between its four values (see AI_POLICY below). An
-   earlier version gave one state ("named") a solid ink fill to mark it out
-   as worth stopping on, which claimed more than the scan supports:
-   Cloudflare's check reports whether a site's robots.txt names AI crawlers,
-   never whether it welcomes them (naming GPTBot to block it and naming it
-   to allow it both read as "named"), and the score agrees, awarding the same
-   pass to "named" and "blanket" alike. A reader comparing the two on sight
-   would have learned a ranking neither the check nor the score makes. */
+/* AI Rules, read off what robots.txt says to AI crawlers specifically. Why: docs/axbeat-notes.md, note 8. */
 /* On a phone only url and Built on fold into the chain cell, stacked in the
    same order they hold on the full table. AI Rules used to be a third line
    here with its own metalabel (18 Sep); dropped 18 Sep on Tahi's call, one
    stacked fact too many on a row that already opens to the full panel, and
    it is still there once opened. */
 .rowmeta { display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
-/* The board column. Controls and table share one measure with the hero and
-   everything else on the page now (see .pad): no width of its own here, just
-   the 14px font-size base so the colgroup's em widths (col.c-chain etc.)
-   resolve against the table's size rather than whatever .pad happens to
-   inherit. It used to carry its own capped measure, narrower than the page's;
-   that mismatch is exactly what made the board float centred under
-   left-aligned hero text, so the cap is gone and one measure governs. */
+/* The board column. Why: docs/axbeat-notes.md, note 9. */
 .boardcol { font-size:14px; }
-/* Column widths live here rather than on the colgroup, because an inline style
-   on a <col> outranks every stylesheet rule: the first attempt at narrowing
-   these for a phone was written as a media query against inline widths and did
-   nothing at all. 3.5em on the rank, not 2.5em, because fixed layout plus
-   ellipsis clipped the two-digit ranks ("10" rendered as "1..."); 9.5em on
-   score fits its own header ("Website score"/"Docs score") rather than the
-   bar and numeral it holds, which need far less (the bar is one 3px tick plus
-   a 1px gap per scored check: 63px at 16, 71px at 18 from 7 Dec 2026).
-   Only rank and score carry a width, because only they hold something of a
-   fixed size: two digits, and a bar beside "n/total". The four text columns
-   declare none at all, which is what makes them equidistant: table-layout:
-   fixed splits whatever is left of the row evenly between every column with
-   no declared width, so the four come out identical at any container width
-   (measured at 940px: 166/166/166/166) without this file guessing a number.
-   An earlier pass left ai and plat on fixed ems while chain and url were
-   auto, so those two swallowed the whole slack and the row read as two fat
-   columns and three thin ones. Declared in reading order (rank, chain, url,
-   plat, ai, score), matching the colgroup and markup below. */
+/* Column widths live here rather than on the colgroup, because an inline style on a <col> outranks every stylesheet rule. Why: docs/axbeat-notes.md, note 10. */
 table.board col.c-rank { width:3.5em; }
 table.board col.c-chain { width:auto; }
 table.board col.c-url { width:auto; }
@@ -515,20 +462,7 @@ table.board td.detail { background:var(--surface); padding:0; }
 .detpad { padding:24px 14px 24px calc(3.5em + 14px); display:grid; gap:20px; }
 
 
-/* --- the open row: found and missing, in words -----------------------------
-   Replaces the five-pip rung ladder (dropped 16 Sep), then reworked again to
-   match the approved hi-fi mock (axbeat_typeonly_hifi.html): balanced
-   columns, dotted leaders and a real status value per check, rather than a
-   found/missing tick.
-
-   Found is first in the markup and stays first at every width, including
-   the stack under 720px (see the media query below): the mock keeps one DOM
-   order throughout, and an earlier version of this panel reordered Missing
-   to the top on mobile, which is no longer the rule.
-
-   Columns are even 1fr/1fr now, not weighted by count: the mock reads two
-   matched lists, and a Missing column stretched to fit thirteen items while
-   Found sat cramped at three was drift from that, not a refinement of it. */
+/* The open row: found and missing, in words. Why: docs/axbeat-notes.md, note 11. */
 .checkcols {
   display:grid;
   grid-template-columns:1fr 1fr;
@@ -588,19 +522,7 @@ table.board td.detail { background:var(--surface); padding:0; }
    time a panel is built. */
 .checkmore { margin-top:8px; font-size:11.5px; }
 
-/* --- the report ask, inside the opened panel --------------------------------
-   The only lead form on the board (a board-wide card used to sit at the foot
-   too; killed 17 Sep, since nobody scrolls a 22-row board to reach it). It
-   lands in the found column's own empty space: found is usually the
-   shorter of the two lists here, and the grid stretches both columns to the
-   taller one's height, so a short Found list already leaves a blank run
-   underneath it. No card chrome (border, shadow, background), just a
-   hairline rule, so it reads as part of the panel rather than a pitch bolted
-   onto it. See rowCta() for the markup.
-   .rowcta is the only place these three ever render, so each carries its
-   panel-width values directly. They used to be base rules sized for the foot
-   card with a .rowcta override on top of each; with the card gone that was two
-   values per property and only ever one of them winning. */
+/* The report ask, inside the opened panel. Why: docs/axbeat-notes.md, note 12. */
 .rowcta { margin-top:16px; padding-top:14px; border-top:1px dashed var(--hairline); display:grid; gap:8px; }
 .ctalabel { font-size:12.5px; font-weight:600; }
 form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
@@ -619,7 +541,7 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 }
 .secondary { font-size:13px; color:var(--muted); text-decoration:underline; text-underline-offset:4px; text-decoration-color:var(--hairline-focus); }
 .secondary:hover { color:var(--ink); text-decoration-color:var(--ink); }
-.said { font-size:13px; color:var(--success); }
+.said { font-size:13px; color:var(--success); overflow-wrap:anywhere; }
 /* A failure used to show in the success green. Errors read as errors, and the
    mail fallback (form-state.js renderFallback) is a visible underlined link. */
 .mail[data-state="error"] .said { color:var(--error); }
@@ -642,13 +564,7 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
      just relying on .opt's display:none, is what actually hands that space
      back. */
   table.board col.c-url, table.board col.c-ai, table.board col.c-plat { width:0; }
-  /* width:100%, not auto and not a fixed em. Under table-layout:fixed the
-     fixed columns are laid out first and a 100% column takes exactly what is
-     left, so chain absorbs the whole of the hidden columns' space: measured
-     at 956px, rank 49 + chain 678 + score 133 = 860, the table's own width,
-     with nothing stranded. auto lands at about a quarter of the remainder
-     here, and the fixed ems this replaced left the table filling a fraction
-     of its container with a long blank run after the score. */
+  /* width:100%, not auto and not a fixed em. Why: docs/axbeat-notes.md, note 13. */
   table.board col.c-chain { width:100%; }
   .onsm { display:block; margin-top:5px; }
   /* Two classes, so it beats .onsm's own display whatever the source order:
@@ -752,14 +668,7 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 .colophon-version { color:var(--muted); border-bottom:1px solid transparent; transition:border-color .15s ease; }
 .colophon-version:hover { border-bottom-color:var(--paper); color:var(--paper); }
 
-/* ui.css's .colophon-dark is written for a light-mode palette: it paints
-   var(--black) and writes in var(--paper), which is a dark slab on a white page.
-   This page swaps both of those tokens in dark mode, so without this the footer
-   inverts into a LIGHT slab at the bottom of a dark page, and its --muted text
-   lands at 2.91:1. Repoint the footer at this page's dark values instead, so it
-   stays what it is meant to be. Everything here is a token, never a literal.
-   Worth knowing: CI's axe job runs in the default light scheme, so it does not
-   see this. It was found by running axe with the dark scheme emulated. */
+/* ui.css's .colophon-dark is written for a light-mode palette. Why: docs/axbeat-notes.md, note 14. */
 @media (prefers-color-scheme: dark) {
   .colophon-dark {
     background:var(--surface); color:var(--ink);
@@ -800,7 +709,7 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 }
 
 @media print {
-  .strip, .colophon, .controls { display:none; }
+  .strip, .colophon, .controls, .rcard { display:none; }
   a { color:#000; text-decoration:underline; }
   .detwrap { grid-template-rows:1fr !important; }
   .detwrap > .detin { visibility:visible !important; }
@@ -865,8 +774,8 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 <tr id="facet"><td class="rank">22</td><td><span class="chainname"><img class="chainlogo" src="/axbeat-logos/facet.png" alt="" width="20" height="20" loading="lazy"><span class="brand">Facet</span></span><span class="brandurl">facet.org</span></td><td><span class="snum">0/18</span> Not Ready</td><td><span class="snum">8/18</span> Agent-Integrated</td></tr>
 <tr id="ethscriptions" class="archived"><td class="rank"></td><td><span class="chainname"><img class="chainlogo" src="/axbeat-logos/ethscriptions.png" alt="" width="20" height="20" loading="lazy"><span class="brand">Ethscriptions</span><span class="archtag">Archived</span></span><span class="brandurl">ethscriptions.com</span></td><td><span class="snum">0/18</span> Not Ready</td><td><span class="snum">7/18</span> Agent-Integrated</td></tr>
 </tbody></table></div>
-<p class="archnote">Ethscriptions: Archived on 12 Dec 2026, following ETHBEAT’s lead, as it is no longer maintained. Last scores from the 7 Dec 2026 scan.</p>
-<p class="movekey">▲▼ Change in rank since the 14 Dec scan.</p>
+<aside class="askband"><div><p class="askband-h">Get the full report</p><p>Get the full AXBeat report for your L2 with what to fix first.</p></div><a class="pill" href="mailto:hey@mooch.agency?subject=AXBeat%3A%20report%20request">Get your report <span class="arrow" aria-hidden="true">→</span></a></aside>
+<p class="boardfoot"><a class="secondary" href="/ax-task-test">Talk to us about fixing your AX</a></p>
 </div>
 <!-- @/AXBEAT-STATIC@ -->
   </section>
@@ -969,29 +878,9 @@ function esc(s) {
   });
 }
 function viewOf(row, view) { return view === "site" ? row.site : row.docs; }
-/* Bar plus the number. One tick per scored check (scoredChecks() below),
-   filled left to right in --success (see :root, and the comment above
-   .barmeter for why this is the one column on the board allowed a colour).
-   Replaces the five-wedge pie that showed Cloudflare's level (dropped 17
-   Sep, concept 04 of the lo-fi score/16 mocks, Tahi's pick): the visible
-   figure now reads "found/total" scored checks, the same count the opened
-   panel already prints as "Found x/16", not the level out of 5.
-   The level itself is not dropped, only demoted: it no longer decides the
-   row's rank (checks found does, see sorted()), but it still names the host's
-   own tier, just for screen readers now rather than as the headline figure.
-   The name comes off the scanned host, which is Cloudflare's own word for
-   that level, because the page's whole claim is that the scores are theirs
-   unaltered. LEVEL_NAME is only the fallback, and only ever fills a level nothing reached. */
+/* Score markup: bar plus the number. Why: docs/axbeat-notes.md, note 15. */
 function bars(found, total) {
-  /* Real <rect>s, not a single fill on a striped background: a gradient or a
-     repeating pattern is one rendering engine away from not printing, where
-     rects always draw, the same reasoning the old pie used for real wedges
-     over a conic-gradient. Unfilled ticks use --pip-off so a 0/total host
-     still reads as a present (if empty) bar instead of a gap in the row.
-     `total` is this host's own count of scored checks, never hardcoded: it
-     went 16 to 17 on 2 Nov 2026 and 17 to 18 on 7 Dec 2026 (Search for
-     Agents), and every host on the 7 Dec scan carries all 18 (see scoredChecks()),
-     but the bar has to hold whatever count a future scan actually returns. */
+  /* Real <rect>s, not a single fill on a striped background. Why: docs/axbeat-notes.md, note 16. */
   var tw = 3, gap = 1, h = 16, w = total * (tw + gap) - gap;
   var svg = '<svg class="barmeter" width="' + w + '" height="' + h +
     '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">';
@@ -1100,13 +989,7 @@ function checkColumns(found, missing, ch, id, row, unconf) {
     checkCol(id, "missing", "Missing", missing, ch, total, unconf) +
   "</div>";
 }
-/* One column: a heading carrying its own count against the scored total
-   ("Found 3/16"), up to five checks, then, when there are more, a "Show N
-   more" toggle for the rest. moreId is unique per row and column, so opening
-   Found never touches Missing and vice versa; fillPanel wires the button the
-   first time a panel is built (see wireDisclosures below). extra is the
-   report ask (see rowCta()): only Found ever gets one, so it's passed in
-   rather than given its own kind === "found" branch here. */
+/* One column of an opened row. Why: docs/axbeat-notes.md, note 17. */
 function checkCol(id, kind, label, keys, ch, total, extra) {
   var shown = keys.slice(0, 5), rest = keys.slice(5);
   var html = '<div class="checkcol checkcol-' + kind + '">' +
@@ -1152,77 +1035,57 @@ function checksPanel(view, row, id) {
   return (row.note ? '<p class="rownote">' + esc(row.note) + "</p>" : "") +
     checkColumns(found, missing, ch, id, row, unconfirmedBlock(view));
 }
-/* The report ask, inside the panel (Tahi's call, 17 Sep), after a spell living
-   as one board-wide card at the foot, since retired: nobody scrolls a 22-row
-   board to reach a card at the bottom of it.
-   One field, a whole work email. The board is no longer a domain allowlist
-   (see api/axbeat-lead.js), so there is nothing left to fix a domain to, and
-   row.domain only ever fills the placeholder, a hint rather than a constraint.
-   data-chain names the panel the lead came from, for analytics alone: it never
-   leaves the browser (see wireReportForms). id is the row's own panel id, which
-   is what keeps the input's id unique across every open row. */
+/* Markup for the report ask inside the panel. Why: docs/axbeat-notes.md, note 18. */
 /* A chain's lead outlives the DOM that collected it: renderA rebuilds every
    node on a view switch, so without this registry a sent form came back as a
    fresh one (inviting a second identical request) and an in-flight reply wrote
-   into a detached node. Keyed by chain name, the one id both views share. */
+   into a detached node. Keyed by chain name, the one id both views share, or
+   by "foot" / "card" for the two forms that name no chain. */
 var LEADS = {};
 function sentMarkup(email) {
   return '<p class="said" role="status">On its way to ' + esc(email) +
     ". We send these by hand, so give it a day.</p>";
 }
-/* The live form for a chain, wherever the current render put it. dataset
+/* The live form for a key, wherever the current render put it. dataset
    comparison rather than a selector, so a chain name needs no CSS escaping. */
-function liveLeadForm(chain) {
+function liveLeadForm(key) {
   var forms = document.querySelectorAll("form.mail");
   for (var i = 0; i < forms.length; i++) {
-    if (forms[i].dataset.chain === chain) return forms[i];
+    if (forms[i].dataset.key === key) return forms[i];
   }
   return null;
 }
-function rowCta(row, id) {
-  var inputId = id + "-cta-email";
-  var lead = LEADS[row.name];
-  if (lead && lead.state === "sent") {
-    /* Already sent (possibly on the other view): the confirmation, not a
-       fresh form that would invite a second identical request. */
-    return '<div class="rowcta">' + sentMarkup(lead.email) + "</div>";
-  }
+/* The form itself, or the confirmation once this chain's request is sent
+   (possibly on the other view): a fresh form there would invite a second
+   identical request. from says which of the three places this is: "row", "foot"
+   or "card". Outside a row chain is "", and the endpoint takes that. */
+function leadForm(chain, inputId, from) {
+  var key = chain || from;
+  var lead = LEADS[key];
+  if (lead && lead.state === "sent") return sentMarkup(lead.email);
   var busy = lead && lead.state === "submitting";
   var ds = busy ? "submitting" : "idle";
-  return '<div class="rowcta">' +
-    '<p class="ctalabel">Get ' + esc(row.name) + '’s full report.</p>' +
-    '<form class="mail" novalidate data-state="' + ds + '" data-chain="' + esc(row.name) + '">' +
+  return '<form class="mail" novalidate data-state="' + ds + '" data-chain="' + esc(chain) + '" ' +
+      'data-key="' + esc(key) + '" data-from="' + from + '">' +
       '<span class="mailfield"><label class="sr" for="' + inputId + '">Your work email</label>' +
         '<input id="' + inputId + '" type="email" autocomplete="email" spellcheck="false" ' +
           (busy ? "disabled " : "") +
-          'placeholder="you@' + esc(row.domain || "yourchain.xyz") + '"></span>' +
-      '<button class="pill" type="submit"' + (busy ? " disabled" : "") + ">Get the report <span class='arrow'>&rarr;</span></button>" +
+          'placeholder="Your work email"></span>' +
+      '<button class="pill" type="submit"' + (busy ? " disabled" : "") + ">Get " + (from === "row" ? "the" : "your") + " report <span class='arrow'>&rarr;</span></button>" +
       '<span class="said" role="status" data-role="said">' + (busy ? "Sending…" : "") + "</span>" +
-    "</form></div>";
+    "</form>";
 }
-/* What built the docs, or "Not detected" when nothing on the builder list was
-   found. The build script picks this out of Cloudflare's detection list; see
-   scripts/axbeat-data.mjs for what qualifies as a builder and why the host is
-   deliberately not shown. Cloudflare's detection still misses some builders
-   (on the 2 Nov 2026 scan: Webflow, React on Vite, and Next.js behind a
-   rewrite, all on websites), so a null builder is a gap in the scan and must
-   never read as a verdict like "Custom". Issue #120 has the earlier misses. */
+function rowCta(row, id) {
+  var lead = LEADS[row.name];
+  return '<div class="rowcta">' +
+    (lead && lead.state === "sent" ? "" : '<p class="ctalabel">Get ' + esc(row.name) + "’s full report.</p>") +
+    leadForm(row.name, id + "-cta-email", "row") + "</div>";
+}
+/* What built the docs, or "Not detected" when nothing on the builder list was found. Why: docs/axbeat-notes.md, note 19. */
 function platformText(p) {
   return (p && p.builder) || "Not detected";
 }
-/* The AI access policy, read at build time off Cloudflare's robotsTxtAiRules
-   check (see aiPolicyFrom in scripts/axbeat-data.mjs) and only labelled here.
-   Four states, named close to Cloudflare's own message rather than sorted
-   into a "better/worse" pair, because the check does not support that read:
-   "named" says a site addresses AI crawlers by name, never that it welcomes
-   them (naming GPTBot to block it and naming it to allow it both land here),
-   and the score treats "named" and "blanket" as the same pass. "none" (a
-   robots.txt with no rule a crawler can use) and "no-robots" (no robots.txt
-   at all) stay two different labels for two different facts, rather than one
-   "missing" covering both. The long form goes in the cell's screen-reader
-   text, so the short column label is never the only thing saying what it
-   means. No title on top of it: the two strings are near-identical, and some
-   screen readers announce both. */
+/* The AI access policy. Why: docs/axbeat-notes.md, note 20. */
 var AI_POLICY = {
   named: { label: "AI bot rules", sr: "robots.txt names AI crawlers specifically" },
   blanket: { label: "Wildcard only", sr: "one wildcard crawler rule, nothing AI specific" },
@@ -1248,22 +1111,13 @@ function aiCell(view) {
 /* The essay that makes the case for AX and launched the board (14 Oct 2026). */
 var ESSAY_URL = "https://moochagency.substack.com/p/ax-ux-for-the-other-half-of-the-web";
 
-function missingLink(where) {
-  return '<a class="secondary" data-ev="axbeat_missing_click" data-where="' + esc(where) + '" ' +
-    'href="mailto:hey@mooch.agency?subject=' + encodeURIComponent("AXBeat: a missing L2") +
-    "&body=" + encodeURIComponent(
-      "Which chain is missing:\n\nIts website:\nIts docs:\n\nAnything we should know about which address is the real one:\n"
-    ) + '">Your L2 missing? Let us know.</a>';
+function questionsLink(where) {
+  return '<a class="secondary" data-ev="axbeat_questions_click" data-where="' + esc(where) + '" ' +
+    'href="mailto:hey@mooch.agency?subject=' + encodeURIComponent("AXBeat: a question") + '">Questions? Email us.</a>';
 }
 
 /* --- shared page furniture --------------------------------------------------- */
-/* The fold, in order: eyebrow, headline, lede, then the "How it works" pill
-   and what it discloses. The scan date lives in the nav, not here.
-   Frontloads only what a first-time reader needs before scrolling. The
-   disclosure holds the method in one paragraph plus the missing-chain link;
-   anything about one chain lives in that chain's own row panel, not here.
-   The no-JS board states the same method fact in the open (see .caveat),
-   since there is no JS there to open a disclosure with. */
+/* The fold, in order. Why: docs/axbeat-notes.md, note 21. */
 function hero(o) {
   return "<div>" +
     '<p class="eyebrowrow"><span class="eyebrow">Agent Experience</span></p>' +
@@ -1432,16 +1286,17 @@ function renderA(view) {
       "</tr>";
     }).join("") +
     "</tbody></table></div>" +
-    (DATA.archived || []).map(function (r) {
-      return '<p class="archnote">' + esc(r.name) + ": " + esc(r.note) + " Last scores from the " +
-        new Date(r.scannedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) +
-        " scan.</p>";
-    }).join("") +
     '<div class="empty" data-role="empty" hidden><p>No chain on the board matches that.</p></div>' +
-    /* Under the board rather than in "How it works": the reader who has just
-       scanned all 22 rows and not found their chain is the one to ask. */
-    (DATA.prev ? '<p class="movekey">▲▼ Change in rank since the ' + PREV_WHEN + " scan.</p>" : "") +
-    '<p class="boardfoot">' + missingLink("foot") + "</p>" +
+    '<p class="boardfoot">' + questionsLink("foot") + "</p>" +
+    /* The page's main ask, since 26 Dec 2026: the same report form as in each
+       row, for a reader who never opened one. The paid offer is one quiet line
+       under it, with no price: AXBeat measures, Mooch fixes.
+       The no-JS copy of both is in scripts/axbeat-data.mjs (staticBoard). */
+    '<aside class="askband" id="report"><div><p class="askband-h">Get the full report</p>' +
+      "<p>Get the full AXBeat report for your L2 with what to fix first.</p></div>" +
+      '<div class="askband-form">' + leadForm("", "board-cta-email", "foot") + "</div></aside>" +
+    '<p class="boardfoot"><a class="secondary" data-ev="axbeat_tasktest_click" data-where="foot" href="/ax-task-test">' +
+      "Talk to us about fixing your AX</a></p>" +
     "</div>" +
     "</div>";
   wire(s);
@@ -1573,30 +1428,53 @@ function wire(section) {
     });
   }
 
-  /* Every form.mail is now built lazily, inside a row's own panel the first
-     time it opens (fillPanel calls wireReportForms(pad) itself), so there is
-     nothing of that kind to wire here at render. The tracked links are not
-     lazy (the essay link and missingLink() are in the initial markup), so
+  /* Each row's form is built lazily, inside its own panel the first time it
+     opens (fillPanel calls wireReportForms(pad) itself). The tracked links are not
+     lazy (the essay link and questionsLink() are in the initial markup), so
      wireEvLinks still runs once, here, against the whole section. */
   wireEvLinks(section);
+
+  /* The form under the board. form-state.js is deferred, so at the first
+     render it isn't here yet: DOMContentLoaded wires that one, below. */
+  if (window.moochForm) wireReportForms(section);
 }
 
-/* Pessimistic: the form locks while the request is in flight and only says it
-   worked once the server says so, because the whole promise of this form is
-   that something arrives. Runs against every form.mail under root: one
-   compact form per opened row (rowCta()), wired exactly once via the
-   dataset.wired guard below regardless of how many times fillPanel calls in.
-   State is the shared lead-form lifecycle (form-state.js) on the form's own
-   data-state, and the outcome lands on whichever form the current render
-   holds for the chain (liveLeadForm), never on a node a view switch detached.
-   The row's data-chain is posted with the email so the alert and the Notion
-   row name the chain; the server stores it as a label and checks nothing
-   against it (see api/axbeat-lead.js). */
-function leadErrorCopy(why) {
-  return why === "email" ? "That address didn’t check out. Try another." :
-    why === "rate" ? "That’s a few too many at once. Try again in a minute." :
-    /* Plain-text fallback only: settle() renders the mailto link instead. */
-    "That didn’t send. Mail hey@mooch.agency and we’ll sort it.";
+/* The form only says sent once the server does. Why: docs/axbeat-notes.md, note 22. */
+/* What went wrong, in words the reader can act on. mail: true adds the
+   ready-written email (form-state.js renderFallback), for failures that are
+   ours; an address problem never gets it, since that is theirs to fix. The
+   words are plain text, never markup: domain is whatever was typed. */
+function leadError(why, reason, domain) {
+  if (why === "email") {
+    return { text: reason === "blocklist" ? domain + " is a throwaway email service. Use your work email." :
+      reason === "domain" ? "Check the part after the @. “" + domain + "” isn’t a full domain." :
+      reason === "mx" ? domain + " doesn’t take email. Check the spelling." :
+      "Check the part before the @. Something in it isn’t allowed." };
+  }
+  if (why === "rate") {
+    return reason === "daily" ?
+      { text: "We’ve hit today’s limit for requests.", mail: true } :
+      { text: "That’s a few too many at once. Try again in a minute." };
+  }
+  if (why === "store") {
+    return reason === "preview" ?
+      { text: "This is a preview, so it can’t send requests. The live page can." } :
+      { text: "Your address is fine, but we couldn’t save your request.", mail: true };
+  }
+  if (why === "offline") return { text: "You look offline. Reconnect and try again." };
+  if (why === "timeout") return { text: "That took too long. Try once more, or write to us.", mail: true };
+  if (why === "network") return { text: "We couldn’t reach our server. Check your connection, or write to us.", mail: true };
+  if (why === "unavailable") return { text: "Report requests are paused right now.", mail: true };
+  return { text: "Something broke on our end, so your request didn’t arrive.", mail: true };
+}
+/* The same for an address that can be judged before sending. "" means fine. */
+function addressError(email) {
+  var at = email.lastIndexOf("@");
+  return !email ? "Add your work email first." :
+    /\s/.test(email) ? "There’s a space in that address. Take it out." :
+    at === -1 ? "That’s missing an @." :
+    at === 0 ? "Add your name before the @." :
+    at === email.length - 1 ? "Add your domain after the @." : "";
 }
 function wireReportForms(root) {
   root.querySelectorAll("form.mail").forEach(function (f) {
@@ -1629,34 +1507,31 @@ function wireReportForms(root) {
       // Domain is for analytics context only; the server derives nothing
       // from it any more (no board lookup left to check it against).
       var domain = at > 0 ? email.slice(at + 1).toLowerCase() : "";
-      var ctx = { domain: domain };
+      var ctx = { domain: domain, from: f.dataset.from };
       var chain = f.dataset.chain || "";
+      var key = f.dataset.key;
       if (chain) ctx.chain = chain;
 
-      if (!email) {
+      var bad = addressError(email);
+      if (bad) {
         m.to("error");
-        said.textContent = "Add your work email first.";
-        input.focus();
-        return;
-      }
-      if (at < 1 || at === email.length - 1 || /\s/.test(email)) {
-        m.to("error");
-        said.textContent = "That doesn’t look like an email address.";
+        said.textContent = bad;
         input.focus();
         return;
       }
 
       m.to("submitting");
-      if (chain) LEADS[chain] = { state: "submitting", email: email };
+      LEADS[key] = { state: "submitting", email: email };
       said.textContent = "Sending…";
       track("axbeat_report_submit", ctx);
 
       function settle(out, forcedWhy) {
         // The render may have been replaced while the request flew, so the
-        // outcome goes to the chain's live form, not the captured one.
-        var live = chain ? liveLeadForm(chain) : f;
+        // outcome goes to this key's live form, not the captured one.
+        var live = liveLeadForm(key);
         if (out && out.ok) {
-          if (chain) LEADS[chain] = { state: "sent", email: email };
+          LEADS[key] = { state: "sent", email: email };
+          reportCard.sent(f.dataset.from);
           if (live) {
             /* Replace the form with the confirmation: leaving a live field
                under a "we got it" line invites a second identical request. */
@@ -1666,7 +1541,7 @@ function wireReportForms(root) {
           track("axbeat_report_ok", ctx);
           return;
         }
-        if (chain) delete LEADS[chain];
+        delete LEADS[key];
         /* The copy keys on `error`, the kind of failure ("email", "rate",
            "store"). An address rejection also carries `reason`, the check
            that refused it (syntax, blocklist, mx), which only analytics
@@ -1677,10 +1552,11 @@ function wireReportForms(root) {
         ctx.reason = (out && out.reason) || why;
         track("axbeat_report_error", ctx);
         if (!live) return; // row closed and not rebuilt: registry already cleared
-        if (live === f && why === "rate") {
+        var err = leadError(why, out && out.reason, domain);
+        if (live === f && why === "rate" && !err.mail) {
           // Same node, so the machine can hold it shut for the cooldown.
           m.cooldown();
-          said.textContent = leadErrorCopy(why);
+          said.textContent = err.text;
           return;
         }
         // Rebuilt node (its own machine seeded "submitting") or a plain error:
@@ -1689,11 +1565,16 @@ function wireReportForms(root) {
         live.querySelectorAll("input, button").forEach(function (el) { el.disabled = false; });
         var liveSaid = live.querySelector("[data-role=said]");
         if (!liveSaid) return;
-        if (why === "email") { liveSaid.textContent = leadErrorCopy(why); return; }
+        /* Sending disabled the field, which dropped the cursor. Put it back if
+           the address is what needs fixing and the reader hasn't moved on. */
+        if (why === "email" && document.activeElement === document.body) {
+          live.querySelector("input").focus({ preventScroll: true });
+        }
+        if (!err.mail) { liveSaid.textContent = err.text; return; }
         // Our side failed (server, store, network): hand over a ready-written
         // email so the request still reaches us. See form-state.js.
         window.moochForm.renderFallback(liveSaid,
-          "That didn’t send on our end.",
+          err.text,
           "AXBeat: " + (chain || "full") + " report request",
           "Hi Tahi and Natalie,\n\nPlease send me " + (chain ? chain + "’s" : "the") +
             " full AXBeat report.\n\nWork email: " + email + "\n",
@@ -1708,12 +1589,86 @@ function wireReportForms(root) {
       window.moochForm.fetchJSON("/api/axbeat-lead", { email: email, idempotency_key: m.key(), chain: chain }, { timeoutMs: 15000 })
         .then(function (r) {
           settle(r.data && typeof r.data === "object" ? r.data : { ok: false, error: "server" }, null);
-        }, function () {
-          settle(null, "network");
+        }, function (e) {
+          settle(null, navigator.onLine === false ? "offline" : e && e.name === "AbortError" ? "timeout" : "network");
         });
     });
   });
 }
+
+/* The floating report card. It sits outside #p-a, so a view switch leaves it
+   (and a half-typed address) alone, and it's built here because without
+   JavaScript the static board's own ask is right under the table.
+   It shows once the sixth row is well up the screen, so never on landing, and
+   steps aside while another report form is on screen: one ask at a time.
+   Closing it, or sending any request, ends it for good on this device. */
+var reportCard = (function () {
+  var KEY = "axbeat_report_card", done = false, seen = false;
+  try { done = localStorage.getItem(KEY) === "done"; } catch (e) {}
+  if (done) return { sent: function () {} };
+
+  var el = document.createElement("aside");
+  el.className = "rcard";
+  el.setAttribute("aria-label", "Get the full report");
+  el.innerHTML =
+    '<div class="rsheet" aria-hidden="true"><b>Your L2 is 9th of ' + ROWS.length + ".</b>" +
+      '<i class="got"></i><i class="full"></i>Fix these first' +
+      "<span>1<i></i></span><span>2<i></i></span><span>3<i></i></span></div>" +
+    '<div class="rcard-text"><p class="rcard-h">Get the full report</p>' +
+      "<p>Get the full AXBeat report for your L2 with what to fix first.</p>" +
+      '<button class="pill" type="button" data-role="rcard-open">Get your report <span class="arrow" aria-hidden="true">&rarr;</span></button></div>' +
+    '<div class="rcard-form" hidden></div>' +
+    '<button class="rcard-x" type="button" aria-label="Close">&times;</button>';
+  document.body.appendChild(el);
+  var open = el.querySelector("[data-role=rcard-open]"), slot = el.querySelector(".rcard-form");
+
+  function onScreen(n) {
+    var b = n.getBoundingClientRect();
+    return b.height > 0 && b.top < innerHeight && b.bottom > 0;
+  }
+  function update() {
+    /* Never pull it from under someone who is using it, or from under an answer
+       they're waiting for (sending disables the field, which drops its focus). */
+    var form = slot.querySelector("form");
+    if (el.dataset.on === "true" && (el.contains(document.activeElement) ||
+      (form && form.dataset.state !== "idle"))) return;
+    var row = document.querySelectorAll("#p-a tr.row")[5];
+    var on = !done && !!row && scrollY > 0 && row.getBoundingClientRect().top < innerHeight * 0.6 &&
+      !Array.prototype.some.call(document.querySelectorAll(".askband, .detwrap[data-open=true] .rowcta"), onScreen);
+    el.dataset.on = on;
+    if (on && !seen) { seen = true; track("axbeat_card_show"); }
+  }
+  function finish() {
+    done = true;
+    try { localStorage.setItem(KEY, "done"); } catch (e) {}
+  }
+  function close() {
+    finish();
+    el.dataset.on = "false";
+    if (el.contains(document.activeElement)) document.activeElement.blur();
+  }
+  open.addEventListener("click", function () {
+    track("axbeat_card_open");
+    slot.innerHTML = leadForm("", "card-cta-email", "card");
+    slot.hidden = false;
+    el.dataset.open = "true";
+    open.hidden = true;
+    wireReportForms(slot);
+    slot.querySelector("input").focus({ preventScroll: true });
+  });
+  el.querySelector(".rcard-x").addEventListener("click", function () { track("axbeat_card_close"); close(); });
+  el.addEventListener("keydown", function (e) { if (e.key === "Escape") { track("axbeat_card_close"); close(); } });
+  addEventListener("scroll", update, { passive: true });
+  addEventListener("resize", update);
+  /* Opening a row moves its form on or off screen without a scroll. */
+  document.getElementById("p-a").addEventListener("transitionend", update);
+
+  return {
+    /* Sent from the card: leave the confirmation up until it's closed. Sent
+       from anywhere else: the card has nothing left to ask. */
+    sent: function (from) { finish(); if (from !== "card") close(); }
+  };
+})();
 
 /* Plain links that carry an event, the missing-chain mail among them. */
 function wireEvLinks(root) {
@@ -1731,18 +1686,7 @@ function wireEvLinks(root) {
    #p-a, so there is nothing left to wire at document level afterwards. */
 renderA("site");
 
-/* Per-row links, added 28 Sep 2026 so launch outreach can send each chain
-   straight to its own row: /axbeat#base opens Base's row on the Website view
-   and scrolls it to the top. The slug is baked by scripts/axbeat-data.mjs from
-   the display name (Base -> base, ADI Chain -> adi-chain) and is also the id
-   on the no-JS table's row, so the same link lands without JS too. A hash that
-   names no row does nothing. hashchange covers a reader editing the address
-   bar on the page; a link that names a row already open leaves it open.
-   Runs on DOMContentLoaded, not straight after renderA: the analytics stub
-   (window.va) is defined further down the page, so an open fired from here
-   would silently drop its axbeat_row_open event, the one that says a link
-   sent to a chain was actually followed. Instant, not the page's smooth
-   scroll: the reader has just arrived, there is nothing to animate from. */
+/* Per-row links. Why: docs/axbeat-notes.md, note 23. */
 function openFromHash() {
   var slug;
   try { slug = decodeURIComponent(location.hash.slice(1)).toLowerCase(); } catch (e) { return; }
@@ -1758,7 +1702,10 @@ function openFromHash() {
   tr.classList.remove("rise");
   tr.scrollIntoView({ block: "start", behavior: "instant" });
 }
-document.addEventListener("DOMContentLoaded", openFromHash);
+document.addEventListener("DOMContentLoaded", function () {
+  wireReportForms(document);
+  openFromHash();
+});
 window.addEventListener("hashchange", openFromHash);
 })();
 </script>

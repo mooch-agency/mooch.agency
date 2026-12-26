@@ -187,6 +187,34 @@ test.describe('creditcards', () => {
   });
 });
 
+// --- /ax-task-test: Mooch's offer page, and AXBeat's quiet line to it ----------
+
+test.describe('ax task test', () => {
+  test('the AX line under the board opens the offer page', async ({ page }) => {
+    await page.goto('/axbeat');
+    await page.getByRole('link', { name: /Talk to us about fixing your AX/ }).click();
+    await expect(page).toHaveURL(/\/ax-task-test$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Fix your AX/);
+  });
+
+  test('each Book a call button reports where it was clicked', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__events = [];
+      window.va = (type, e) => window.__events.push(e);
+    });
+    await page.goto('/ax-task-test');
+    // Keep the test on the page: the call link opens cal.eu in a new tab.
+    await page.evaluate(() => window.addEventListener('click', (e) => e.preventDefault()));
+    const book = page.getByRole('link', { name: /Book a call/ });
+    await expect(book).toHaveCount(2);
+    await book.first().click();
+    await book.last().click();
+    const events = await page.evaluate(() =>
+      window.__events.filter((e) => e && e.name === 'tasktest_book').map((e) => e.data.from));
+    expect(events).toEqual(['hero', 'close']);
+  });
+});
+
 // --- /axbeat: a row's report form (api/axbeat-lead.js) ------------------------
 
 test.describe('axbeat', () => {
@@ -200,6 +228,59 @@ test.describe('axbeat', () => {
     await form(page).locator('input').fill(email);
     await form(page).locator('button').click();
   }
+
+  // The floating report card: never on landing, one ask on screen at a time.
+  const card = (page) => page.locator('.rcard');
+  const intoBoard = (page) => page.locator('#p-a tr.row').nth(7).evaluate((n) => n.scrollIntoView({ block: 'center', behavior: 'instant' }));
+
+  test('the report card waits for the board, sends a request, and stays gone after', async ({ page }) => {
+    const hits = await answer(page, '**/api/axbeat-lead', json({ ok: true }));
+    await page.goto('/axbeat');
+    await expect(card(page)).toBeHidden();
+    await intoBoard(page);
+    await expect(card(page)).toBeVisible();
+    await card(page).getByRole('button', { name: /Get your report/ }).click();
+    const field = card(page).getByLabel('Your work email');
+    await expect(field).toBeFocused();
+    await field.fill('sam@somechain.xyz');
+    await card(page).getByRole('button', { name: /Get your report/ }).click();
+    await expect(card(page)).toContainText('On its way to sam@somechain.xyz');
+    await page.mouse.wheel(0, 200); // the confirmation stays put until it's closed
+    await page.waitForTimeout(700);
+    await expect(card(page)).toBeVisible();
+    expect(hits).toHaveLength(1);
+    expect(hits[0].postDataJSON()).toMatchObject({ email: 'sam@somechain.xyz', chain: '' });
+    await page.reload();
+    await intoBoard(page);
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test('the report card gives way to the form under the board, and closes for good', async ({ page }) => {
+    await page.goto('/axbeat');
+    await intoBoard(page);
+    await expect(card(page)).toBeVisible();
+    await page.locator('.askband').scrollIntoViewIfNeeded();
+    await expect(card(page)).toBeHidden();
+    await intoBoard(page);
+    await card(page).getByRole('button', { name: 'Close' }).click();
+    await expect(card(page)).toBeHidden();
+    await page.reload();
+    await intoBoard(page);
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test('the form under the board sends a request with no chain, and stays sent on the other view', async ({ page }) => {
+    const hits = await answer(page, '**/api/axbeat-lead', json({ ok: true }));
+    await page.goto('/axbeat');
+    const ask = page.locator('.askband');
+    await ask.getByLabel('Your work email').fill('sam@somechain.xyz');
+    await ask.getByRole('button', { name: /Get your report/ }).click();
+    await expect(ask).toContainText('On its way to sam@somechain.xyz');
+    expect(hits).toHaveLength(1);
+    expect(hits[0].postDataJSON()).toMatchObject({ email: 'sam@somechain.xyz', chain: '' });
+    await page.locator('[data-view="docs"]').click();
+    await expect(page.locator('.askband')).toContainText('On its way to sam@somechain.xyz');
+  });
 
   test('a report request is sent and the form becomes the confirmation', async ({ page }) => {
     const hits = await answer(page, '**/api/axbeat-lead', sent);
@@ -218,14 +299,20 @@ test.describe('axbeat', () => {
   // An address the endpoint turns away is the visitor's to fix, not ours, so
   // it must never get the "didn't send on our end" mailto: that told people
   // our side broke and invited them to email us a bad address.
+  const ADDRESS_COPY = {
+    syntax: 'Check the part before the @. Something in it isn’t allowed.',
+    domain: 'Check the part after the @. “base” isn’t a full domain.',
+    blocklist: 'mailinator.com is a throwaway email service. Use your work email.',
+    mx: 'no-mail.invalid doesn’t take email. Check the spelling.',
+  };
   for (const [reason, r] of Object.entries(R.rejected)) {
-    test(`a ${reason} rejection asks for another address, with no mailto`, async ({ page }) => {
+    test(`a ${reason} rejection says what is wrong with the address, with no mailto`, async ({ page }) => {
       const hits = await answer(page, '**/api/axbeat-lead', json(r.body, r.status));
       await page.goto('/axbeat#base');
       await request(page, r.email);
 
       const said = form(page).locator('[data-role=said]');
-      await expect(said).toHaveText('That address didn’t check out. Try another.');
+      await expect(said).toHaveText(ADDRESS_COPY[reason]);
       await expect(said.locator('a')).toHaveCount(0);
       await expect(form(page)).toHaveAttribute('data-state', 'error');
       await expect(form(page).locator('input')).toBeEnabled();
@@ -241,7 +328,7 @@ test.describe('axbeat', () => {
     await request(page, R.email);
 
     const said = form(page).locator('[data-role=said]');
-    await expect(said).toContainText('That didn’t send on our end.');
+    await expect(said).toContainText('Your address is fine, but we couldn’t save your request.');
     await expect(said.locator('a.form-fallback')).toHaveAttribute('href', /^mailto:hey@mooch\.agency\?/);
     await expect(form(page).locator('input')).toBeEnabled();
     await expect(form(page).locator('button')).toBeEnabled();
@@ -252,6 +339,51 @@ test.describe('axbeat', () => {
     // Same fill, so the retry carries the same idempotency key.
     expect(hits).toHaveLength(2);
     expect(hits[1].postDataJSON().idempotency_key).toBe(hits[0].postDataJSON().idempotency_key);
+  });
+
+  test('an address with something missing is named before anything is sent', async ({ page }) => {
+    const hits = await answer(page, '**/api/axbeat-lead', sent);
+    await page.goto('/axbeat#base');
+    for (const [typed, copy] of [
+      ['', 'Add your work email first.'],
+      ['dev', 'That’s missing an @.'],
+      ['@base.org', 'Add your name before the @.'],
+      ['dev@', 'Add your domain after the @.'],
+      ['de v@base.org', 'There’s a space in that address. Take it out.'],
+    ]) {
+      await request(page, typed);
+      await expect(form(page).locator('[data-role=said]')).toHaveText(copy);
+    }
+    expect(hits).toHaveLength(0);
+  });
+
+  // [what the page gets, what it says, whether it offers the ready-written email]
+  const OTHER = {
+    'a preview': [json(R.previewFailure.body, R.previewFailure.status), 'This is a preview, so it can’t send requests.', false],
+    'the daily limit': [json(R.dailyLimited.body, R.dailyLimited.status), 'We’ve hit today’s limit for requests.', true],
+    'a crash': [{ status: 500, contentType: 'text/plain', body: 'oops' }, 'Something broke on our end', true],
+  };
+  for (const [name, [reply, copy, mail]] of Object.entries(OTHER)) {
+    test(`${name} gets its own message`, async ({ page }) => {
+      await answer(page, '**/api/axbeat-lead', reply);
+      await page.goto('/axbeat#base');
+      await request(page, R.email);
+      const said = form(page).locator('[data-role=said]');
+      await expect(said).toContainText(copy);
+      await expect(said.locator('a.form-fallback')).toHaveCount(mail ? 1 : 0);
+      await expect(form(page).locator('button')).toBeEnabled();
+    });
+  }
+
+  test('a lost connection and being offline read differently', async ({ page, context }) => {
+    await page.route('**/api/axbeat-lead', (route) => route.abort());
+    await page.goto('/axbeat#base');
+    await request(page, R.email);
+    const said = form(page).locator('[data-role=said]');
+    await expect(said).toContainText('We couldn’t reach our server.');
+    await context.setOffline(true);
+    await form(page).locator('button').click();
+    await expect(said).toHaveText('You look offline. Reconnect and try again.');
   });
 
   test('a 429 holds the form shut for the cooldown, then reopens it', async ({ page }) => {

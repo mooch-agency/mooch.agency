@@ -40,9 +40,13 @@ The top 22 Layer 2s by value secured, with how many of Cloudflare's scored agent
 | 22 | Facet facet.org | 0/18 Not Ready | 8/18 Agent-Integrated |
 |  | Ethscriptions Archived ethscriptions.com | 0/18 Not Ready | 7/18 Agent-Integrated |
 
-Ethscriptions: Archived on 12 Dec 2026, following ETHBEAT’s lead, as it is no longer maintained. Last scores from the 7 Dec 2026 scan.
+Get the full report
 
-▲▼ Change in rank since the 14 Dec scan.
+Get the full AXBeat report for your L2 with what to fix first.
+
+[Get your report](mailto:hey@mooch.agency?subject=AXBeat%3A%20report%20request)
+
+[Talk to us about fixing your AX](https://mooch.agency/ax-task-test)
 
 Source: https://mooch.agency/axbeat  
 Contact: hey@mooch.agency
