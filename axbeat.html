@@ -98,7 +98,7 @@ button, input { font-family:inherit; }
   /* The disclosures hide their content with a delayed visibility flip. Without
      this the content would stay unreadable for a third of a second after it
      has already finished opening. */
-  .morewrap > .morein, .detwrap > .detin { transition-delay:0s !important; }
+  .morewrap > .morein, .detwrap > .detin, .rcard { transition-delay:0s !important; }
 }
 
 /* --- disclosure (shared) ------------------------------------------------ */
@@ -153,13 +153,53 @@ button, input { font-family:inherit; }
   margin-top:40px; padding:clamp(24px,3vw,36px); border-radius:12px;
   background:var(--surface); box-shadow:var(--shadow-border);
 }
-.herolinks .pill { margin-top:20px; text-decoration:none; }
-@media (min-width:721px) { .herolinks .pilltoggle, .herolinks .essaylink { margin-top:20px; } }
-.askband { scroll-margin-top:96px; }
 .askband p { text-wrap:balance; }
 .askband .askband-h { font-family:var(--serif); font-size:clamp(28px,3vw,38px); line-height:1.05; letter-spacing:-.01em; margin-bottom:6px; }
 .askband .pill { text-decoration:none; }
 .askband-form { flex:0 1 460px; min-width:0; }
+/* The floating report card (Tahi, 26 Dec 2026), in place of a button in the
+   hero: a first-time reader doesn't know what the report is yet. It waits until
+   they're into the board, and shows the report as well as naming it. See
+   reportCard() for when it comes and goes. */
+.rcard {
+  position:fixed; right:24px; bottom:24px; z-index:20; width:400px;
+  display:grid; grid-template-columns:112px minmax(0,1fr); gap:18px; padding:20px;
+  background:var(--surface); border:1px solid var(--hairline); border-radius:16px; box-shadow:var(--shadow-float);
+  opacity:0; visibility:hidden; transform:translateY(12px);
+  transition:opacity var(--t-settle) var(--ease-decide), transform var(--t-settle) var(--ease-decide),
+    visibility 0s var(--t-settle);
+}
+.rcard[data-on="true"] { opacity:1; visibility:visible; transform:none; transition-delay:0s; }
+.rcard-text { display:grid; gap:10px; align-content:start; justify-items:start; }
+.rcard-h { font-family:var(--serif); font-size:28px; line-height:1.05; letter-spacing:-.01em; padding-right:24px; text-wrap:balance; }
+.rcard-text p:not(.rcard-h) { font-size:14px; line-height:1.45; text-wrap:balance; }
+.rcard-form { grid-column:1/-1; }
+.rcard-form .mailfield input { font-size:16px; } /* under 16px, iOS zooms the page into the field */
+.rcard-x {
+  appearance:none; position:absolute; top:4px; right:4px; width:44px; height:44px; padding:0;
+  border:0; border-radius:12px; background:none; color:var(--muted-small); font-size:20px; line-height:1; cursor:pointer;
+}
+.rcard-x:hover { color:var(--ink); }
+/* A drawing of the report's front page: a rank, a score bar, three fixes. */
+.rsheet {
+  height:150px; padding:10px 9px; display:grid; gap:6px; align-content:start;
+  background:var(--paper); color:var(--ink); border-radius:4px; box-shadow:var(--shadow-border-hover);
+  transform:rotate(-3deg); font-size:8px; line-height:1.2;
+}
+.rsheet b { font-family:var(--serif); font-weight:400; font-size:14px; line-height:1; }
+.rsheet i { display:block; height:5px; border-radius:2px; background:var(--hairline); }
+.rsheet .full { width:85%; }
+.rsheet .got { width:45%; background:var(--success); }
+.rsheet span { display:grid; grid-template-columns:8px 1fr; gap:4px; align-items:center; }
+@media (prefers-color-scheme: dark) {
+  /* Still a sheet of paper on a dark page. */
+  .rsheet { background:var(--ink); color:var(--paper); }
+  .rsheet i:not(.got) { background:var(--muted); }
+}
+@media (max-width:720px) {
+  .rcard { left:12px; right:12px; bottom:12px; width:auto; grid-template-columns:88px minmax(0,1fr); padding:16px; }
+  .rsheet { height:124px; padding:8px 7px; }
+}
 /* .detwrap (below) is the same recipe wrapped around an opened row. */
 /* margin-top only applies once open, so the hero's "How it works" pill and
    the per-row "Show N more" toggle both keep their own tight padding when
@@ -602,8 +642,8 @@ table.board td.detail { background:var(--surface); padding:0; }
 .checkmore { margin-top:8px; font-size:11.5px; }
 
 /* --- the report ask, inside the opened panel --------------------------------
-   One of two places the form appears: the other is .askband under the board,
-   back since 26 Dec after a foot card was cut on 17 Sep. This one
+   The form also appears in .askband under the board and in the floating
+   .rcard, both since 26 Dec after a foot card was cut on 17 Sep. This one
    lands in the found column's own empty space: found is usually the
    shorter of the two lists here, and the grid stretches both columns to the
    taller one's height, so a short Found list already leaves a blank run
@@ -813,7 +853,7 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 }
 
 @media print {
-  .strip, .colophon, .controls { display:none; }
+  .strip, .colophon, .controls, .rcard { display:none; }
   a { color:#000; text-decoration:underline; }
   .detwrap { grid-template-rows:1fr !important; }
   .detwrap > .detin { visibility:visible !important; }
@@ -1168,7 +1208,7 @@ function checksPanel(view, row, id) {
     checkColumns(found, missing, ch, id, row, unconfirmedBlock(view));
 }
 /* The report ask, inside the panel (Tahi's call, 17 Sep), after a spell living
-   as one board-wide card at the foot. Since 26 Dec 2026 it is in both places.
+   as one board-wide card at the foot. Since 26 Dec 2026 it is there too.
    One field, a whole work email. The board is no longer a domain allowlist
    (see api/axbeat-lead.js), so there is nothing left to fix a domain to, and
    row.domain only ever fills the placeholder, a hint rather than a constraint.
@@ -1178,36 +1218,39 @@ function checksPanel(view, row, id) {
 /* A chain's lead outlives the DOM that collected it: renderA rebuilds every
    node on a view switch, so without this registry a sent form came back as a
    fresh one (inviting a second identical request) and an in-flight reply wrote
-   into a detached node. Keyed by chain name, the one id both views share. */
+   into a detached node. Keyed by chain name, the one id both views share, or
+   by "foot" / "card" for the two forms that name no chain. */
 var LEADS = {};
 function sentMarkup(email) {
   return '<p class="said" role="status">On its way to ' + esc(email) +
     ". We send these by hand, so give it a day.</p>";
 }
-/* The live form for a chain, wherever the current render put it. dataset
+/* The live form for a key, wherever the current render put it. dataset
    comparison rather than a selector, so a chain name needs no CSS escaping. */
-function liveLeadForm(chain) {
+function liveLeadForm(key) {
   var forms = document.querySelectorAll("form.mail");
   for (var i = 0; i < forms.length; i++) {
-    if (forms[i].dataset.chain === chain) return forms[i];
+    if (forms[i].dataset.key === key) return forms[i];
   }
   return null;
 }
 /* The form itself, or the confirmation once this chain's request is sent
    (possibly on the other view): a fresh form there would invite a second
-   identical request. chain is "" for the form under the board, which posts no
-   chain; the endpoint takes that. */
-function leadForm(chain, inputId, domain) {
-  var lead = LEADS[chain];
+   identical request. from says which of the three places this is: "row", "foot"
+   or "card". Outside a row chain is "", and the endpoint takes that. */
+function leadForm(chain, inputId, domain, from) {
+  var key = chain || from;
+  var lead = LEADS[key];
   if (lead && lead.state === "sent") return sentMarkup(lead.email);
   var busy = lead && lead.state === "submitting";
   var ds = busy ? "submitting" : "idle";
-  return '<form class="mail" novalidate data-state="' + ds + '" data-chain="' + esc(chain) + '">' +
+  return '<form class="mail" novalidate data-state="' + ds + '" data-chain="' + esc(chain) + '" ' +
+      'data-key="' + esc(key) + '" data-from="' + from + '">' +
       '<span class="mailfield"><label class="sr" for="' + inputId + '">Your work email</label>' +
         '<input id="' + inputId + '" type="email" autocomplete="email" spellcheck="false" ' +
           (busy ? "disabled " : "") +
           'placeholder="you@' + esc(domain) + '"></span>' +
-      '<button class="pill" type="submit"' + (busy ? " disabled" : "") + ">Get the report <span class='arrow'>&rarr;</span></button>" +
+      '<button class="pill" type="submit"' + (busy ? " disabled" : "") + ">Get " + (from === "card" ? "your" : "the") + " report <span class='arrow'>&rarr;</span></button>" +
       '<span class="said" role="status" data-role="said">' + (busy ? "Sending…" : "") + "</span>" +
     "</form>";
 }
@@ -1215,7 +1258,7 @@ function rowCta(row, id) {
   var lead = LEADS[row.name];
   return '<div class="rowcta">' +
     (lead && lead.state === "sent" ? "" : '<p class="ctalabel">Get ' + esc(row.name) + "’s full report.</p>") +
-    leadForm(row.name, id + "-cta-email", row.domain || "yourchain.xyz") + "</div>";
+    leadForm(row.name, id + "-cta-email", row.domain || "yourchain.xyz", "row") + "</div>";
 }
 /* What built the docs, or "Not detected" when nothing on the builder list was
    found. The build script picks this out of Cloudflare's detection list; see
@@ -1293,10 +1336,6 @@ function hero(o) {
        stacked line and made it read as clutter. Beside the pill it is
        visible without a click and the disclosure is back to one paragraph. */
     '<div class="herolinks">' +
-    /* The page's main action, at the top too (Tahi, 26 Dec 2026): few readers
-       scroll past 22 rows to the form. Jumps to it; see wireReportJump(). */
-    '<a class="pill" href="#report" data-role="report-jump" data-ev="axbeat_report_jump" data-where="hero">' +
-      "Get your L2’s full report <span class='arrow' aria-hidden='true'>&rarr;</span></a>" +
     '<button class="moretoggle pilltoggle" type="button" aria-expanded="false" aria-controls="' + o.methodId + '" ' +
       'data-ev="axbeat_method_open">' +
       '<span class="chev" aria-hidden="true">&rsaquo;</span>How it works</button>' +
@@ -1469,7 +1508,7 @@ function renderA(view) {
        The no-JS copy of both is in scripts/axbeat-data.mjs (staticBoard). */
     '<aside class="askband" id="report"><div><p class="askband-h">Get your L2’s full report.</p>' +
       "<p>We send these by hand, so give it a day.</p></div>" +
-      '<div class="askband-form">' + leadForm("", "board-cta-email", "yourchain.xyz") + "</div></aside>" +
+      '<div class="askband-form">' + leadForm("", "board-cta-email", "yourchain.xyz", "foot") + "</div></aside>" +
     '<p class="boardfoot"><a class="secondary" data-ev="axbeat_tasktest_click" data-where="foot" href="/ax-task-test">' +
       "Mooch, the team behind AXBeat, helps L2s fix their AX.</a></p>" +
     "</div>" +
@@ -1608,7 +1647,6 @@ function wire(section) {
      lazy (the essay link and missingLink() are in the initial markup), so
      wireEvLinks still runs once, here, against the whole section. */
   wireEvLinks(section);
-  wireReportJump(section);
 
   /* The form under the board. form-state.js is deferred, so at the first
      render it isn't here yet: DOMContentLoaded wires that one, below. */
@@ -1663,8 +1701,9 @@ function wireReportForms(root) {
       // Domain is for analytics context only; the server derives nothing
       // from it any more (no board lookup left to check it against).
       var domain = at > 0 ? email.slice(at + 1).toLowerCase() : "";
-      var ctx = { domain: domain, from: f.dataset.chain ? "row" : "foot" };
+      var ctx = { domain: domain, from: f.dataset.from };
       var chain = f.dataset.chain || "";
+      var key = f.dataset.key;
       if (chain) ctx.chain = chain;
 
       if (!email) {
@@ -1681,16 +1720,17 @@ function wireReportForms(root) {
       }
 
       m.to("submitting");
-      LEADS[chain] = { state: "submitting", email: email };
+      LEADS[key] = { state: "submitting", email: email };
       said.textContent = "Sending…";
       track("axbeat_report_submit", ctx);
 
       function settle(out, forcedWhy) {
         // The render may have been replaced while the request flew, so the
-        // outcome goes to the chain's live form, not the captured one.
-        var live = liveLeadForm(chain);
+        // outcome goes to this key's live form, not the captured one.
+        var live = liveLeadForm(key);
         if (out && out.ok) {
-          LEADS[chain] = { state: "sent", email: email };
+          LEADS[key] = { state: "sent", email: email };
+          reportCard.sent(f.dataset.from);
           if (live) {
             /* Replace the form with the confirmation: leaving a live field
                under a "we got it" line invites a second identical request. */
@@ -1700,7 +1740,7 @@ function wireReportForms(root) {
           track("axbeat_report_ok", ctx);
           return;
         }
-        delete LEADS[chain];
+        delete LEADS[key];
         /* The copy keys on `error`, the kind of failure ("email", "rate",
            "store"). An address rejection also carries `reason`, the check
            that refused it (syntax, blocklist, mx), which only analytics
@@ -1749,21 +1789,78 @@ function wireReportForms(root) {
   });
 }
 
-/* The hero's report button: scrolls to the form and puts the cursor in it. Done
-   here rather than by the link, because following #report moves focus off the
-   field again. Once the request is sent there is no field, so the link works
-   as a plain one. */
-function wireReportJump(root) {
-  var a = root.querySelector("[data-role=report-jump]");
-  if (!a) return;
-  a.addEventListener("click", function (e) {
-    var input = document.getElementById("board-cta-email");
-    if (!input || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    e.preventDefault();
-    document.getElementById("report").scrollIntoView({ block: "center" });
-    input.focus({ preventScroll: true });
+/* The floating report card. It sits outside #p-a, so a view switch leaves it
+   (and a half-typed address) alone, and it's built here because without
+   JavaScript the static board's own ask is right under the table.
+   It shows once the sixth row is well up the screen, so never on landing, and
+   steps aside while another report form is on screen: one ask at a time.
+   Closing it, or sending any request, ends it for good on this device. */
+var reportCard = (function () {
+  var KEY = "axbeat_report_card", done = false, seen = false;
+  try { done = localStorage.getItem(KEY) === "done"; } catch (e) {}
+  if (done) return { sent: function () {} };
+
+  var el = document.createElement("aside");
+  el.className = "rcard";
+  el.setAttribute("aria-label", "Get the full report");
+  el.innerHTML =
+    '<div class="rsheet" aria-hidden="true"><b>Your L2 is 9th of ' + ROWS.length + ".</b>" +
+      '<i class="got"></i><i class="full"></i>Fix these first' +
+      "<span>1<i></i></span><span>2<i></i></span><span>3<i></i></span></div>" +
+    '<div class="rcard-text"><p class="rcard-h">Get the full report</p>' +
+      "<p>Get the full AXBeat report for your L2 with what to fix first.</p>" +
+      '<button class="pill" type="button" data-role="rcard-open">Get your report <span class="arrow" aria-hidden="true">&rarr;</span></button></div>' +
+    '<div class="rcard-form" hidden></div>' +
+    '<button class="rcard-x" type="button" aria-label="Close">&times;</button>';
+  document.body.appendChild(el);
+  var open = el.querySelector("[data-role=rcard-open]"), slot = el.querySelector(".rcard-form");
+
+  function onScreen(n) {
+    var b = n.getBoundingClientRect();
+    return b.height > 0 && b.top < innerHeight && b.bottom > 0;
+  }
+  function update() {
+    /* Never pull it from under someone who is using it, or from under an answer
+       they're waiting for (sending disables the field, which drops its focus). */
+    var form = slot.querySelector("form");
+    if (el.dataset.on === "true" && (el.contains(document.activeElement) ||
+      (form && form.dataset.state !== "idle"))) return;
+    var row = document.querySelectorAll("#p-a tr.row")[5];
+    var on = !done && !!row && scrollY > 0 && row.getBoundingClientRect().top < innerHeight * 0.6 &&
+      !Array.prototype.some.call(document.querySelectorAll(".askband, .detwrap[data-open=true] .rowcta"), onScreen);
+    el.dataset.on = on;
+    if (on && !seen) { seen = true; track("axbeat_card_show"); }
+  }
+  function finish() {
+    done = true;
+    try { localStorage.setItem(KEY, "done"); } catch (e) {}
+  }
+  function close() {
+    finish();
+    el.dataset.on = "false";
+    if (el.contains(document.activeElement)) document.activeElement.blur();
+  }
+  open.addEventListener("click", function () {
+    track("axbeat_card_open");
+    slot.innerHTML = leadForm("", "card-cta-email", "yourchain.xyz", "card");
+    slot.hidden = false;
+    open.hidden = true;
+    wireReportForms(slot);
+    slot.querySelector("input").focus({ preventScroll: true });
   });
-}
+  el.querySelector(".rcard-x").addEventListener("click", function () { track("axbeat_card_close"); close(); });
+  el.addEventListener("keydown", function (e) { if (e.key === "Escape") { track("axbeat_card_close"); close(); } });
+  addEventListener("scroll", update, { passive: true });
+  addEventListener("resize", update);
+  /* Opening a row moves its form on or off screen without a scroll. */
+  document.getElementById("p-a").addEventListener("transitionend", update);
+
+  return {
+    /* Sent from the card: leave the confirmation up until it's closed. Sent
+       from anywhere else: the card has nothing left to ask. */
+    sent: function (from) { finish(); if (from !== "card") close(); }
+  };
+})();
 
 /* Plain links that carry an event, the missing-chain mail among them. */
 function wireEvLinks(root) {

@@ -229,12 +229,44 @@ test.describe('axbeat', () => {
     await form(page).locator('button').click();
   }
 
-  test('the report button at the top lands in the form under the board', async ({ page }) => {
+  // The floating report card: never on landing, one ask on screen at a time.
+  const card = (page) => page.locator('.rcard');
+  const intoBoard = (page) => page.locator('#p-a tr.row').nth(7).evaluate((n) => n.scrollIntoView({ block: 'center', behavior: 'instant' }));
+
+  test('the report card waits for the board, sends a request, and stays gone after', async ({ page }) => {
+    const hits = await answer(page, '**/api/axbeat-lead', json({ ok: true }));
     await page.goto('/axbeat');
-    await page.getByRole('link', { name: /Get your L2’s full report/ }).click();
-    const field = page.locator('.askband').getByLabel('Your work email');
+    await expect(card(page)).toBeHidden();
+    await intoBoard(page);
+    await expect(card(page)).toBeVisible();
+    await card(page).getByRole('button', { name: /Get your report/ }).click();
+    const field = card(page).getByLabel('Your work email');
     await expect(field).toBeFocused();
-    await expect(field).toBeInViewport();
+    await field.fill('sam@somechain.xyz');
+    await card(page).getByRole('button', { name: /Get your report/ }).click();
+    await expect(card(page)).toContainText('On its way to sam@somechain.xyz');
+    await page.mouse.wheel(0, 200); // the confirmation stays put until it's closed
+    await page.waitForTimeout(700);
+    await expect(card(page)).toBeVisible();
+    expect(hits).toHaveLength(1);
+    expect(hits[0].postDataJSON()).toMatchObject({ email: 'sam@somechain.xyz', chain: '' });
+    await page.reload();
+    await intoBoard(page);
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test('the report card gives way to the form under the board, and closes for good', async ({ page }) => {
+    await page.goto('/axbeat');
+    await intoBoard(page);
+    await expect(card(page)).toBeVisible();
+    await page.locator('.askband').scrollIntoViewIfNeeded();
+    await expect(card(page)).toBeHidden();
+    await intoBoard(page);
+    await card(page).getByRole('button', { name: 'Close' }).click();
+    await expect(card(page)).toBeHidden();
+    await page.reload();
+    await intoBoard(page);
+    await expect(card(page)).toHaveCount(0);
   });
 
   test('the form under the board sends a request with no chain, and stays sent on the other view', async ({ page }) => {

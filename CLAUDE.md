@@ -319,9 +319,12 @@ page into `data.archived`, shown greyed and unranked under the board, so its
 archived row's numbers in.
 
 **AXBeat measures, Mooch fixes (added 26 Dec 2026).** AXBeat's main action is
-requesting a report: the form in each opened row, and again under the board
-(events carry `from`: `row` or `foot`; the one under the board sends no chain).
-A button at the top jumps to that form (`axbeat_report_jump`).
+requesting a report: the form in each opened row, under the board, and in a
+floating card (events carry `from`: `row`, `foot` or `card`; only a row's sends
+a chain). The card replaced a button in the hero, which crowded the fold and
+named a report new readers knew nothing about. It appears about five rows into
+the board, hides while another report form is on screen, and stays gone once
+closed or once a request is sent (`axbeat_card_show`, `_open`, `_close`).
 Mooch's paid offer, the AX Task Test, is a Mooch page, `/ax-task-test`, never
 one under `/axbeat`. The board links to it with one quiet line that names
 Mooch and shows no price, and the page says paying never changes a rank. Both
