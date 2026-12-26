@@ -135,3 +135,22 @@ test('a sixth good request in a minute from one IP answers the rate reply', asyn
   assert.deepEqual(res.body, REPLY.rateLimited.body);
   assert.equal(created.length, 5);
 });
+
+test('a preview deployment says it is one when neither store takes the lead', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  deps.notion = async () => { throw new Error('NOTION_TOKEN is not set'); };
+  deps.sendAlert = async () => { throw new Error('RESEND_API_KEY not set'); };
+  process.env.VERCEL_ENV = 'preview';
+  t.after(() => { delete process.env.VERCEL_ENV; });
+  const res = await post('dev@preview-test.xyz');
+  assert.equal(res.statusCode, REPLY.previewFailure.status);
+  assert.deepEqual(res.body, REPLY.previewFailure.body);
+});
+
+test('an eleventh request in a day for one domain answers the daily reply', async () => {
+  let res;
+  for (let i = 0; i < 11; i++) res = await post(`dev${i}@daily-cap-test.xyz`);
+  assert.equal(created.length, 10);
+  assert.equal(res.statusCode, REPLY.dailyLimited.status);
+  assert.deepEqual(res.body, REPLY.dailyLimited.body);
+});

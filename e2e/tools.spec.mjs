@@ -299,14 +299,19 @@ test.describe('axbeat', () => {
   // An address the endpoint turns away is the visitor's to fix, not ours, so
   // it must never get the "didn't send on our end" mailto: that told people
   // our side broke and invited them to email us a bad address.
+  const ADDRESS_COPY = {
+    syntax: 'Check the part before the @. Something in it isn’t allowed.',
+    blocklist: 'mailinator.com is a throwaway email service. Use your work email.',
+    mx: 'no-mail.invalid doesn’t take email. Check the spelling.',
+  };
   for (const [reason, r] of Object.entries(R.rejected)) {
-    test(`a ${reason} rejection asks for another address, with no mailto`, async ({ page }) => {
+    test(`a ${reason} rejection says what is wrong with the address, with no mailto`, async ({ page }) => {
       const hits = await answer(page, '**/api/axbeat-lead', json(r.body, r.status));
       await page.goto('/axbeat#base');
       await request(page, r.email);
 
       const said = form(page).locator('[data-role=said]');
-      await expect(said).toHaveText('That address didn’t check out. Try another.');
+      await expect(said).toHaveText(ADDRESS_COPY[reason]);
       await expect(said.locator('a')).toHaveCount(0);
       await expect(form(page)).toHaveAttribute('data-state', 'error');
       await expect(form(page).locator('input')).toBeEnabled();
@@ -322,7 +327,7 @@ test.describe('axbeat', () => {
     await request(page, R.email);
 
     const said = form(page).locator('[data-role=said]');
-    await expect(said).toContainText('That didn’t send on our end.');
+    await expect(said).toContainText('Your address is fine, but we couldn’t save your request.');
     await expect(said.locator('a.form-fallback')).toHaveAttribute('href', /^mailto:hey@mooch\.agency\?/);
     await expect(form(page).locator('input')).toBeEnabled();
     await expect(form(page).locator('button')).toBeEnabled();
@@ -333,6 +338,51 @@ test.describe('axbeat', () => {
     // Same fill, so the retry carries the same idempotency key.
     expect(hits).toHaveLength(2);
     expect(hits[1].postDataJSON().idempotency_key).toBe(hits[0].postDataJSON().idempotency_key);
+  });
+
+  test('an address with something missing is named before anything is sent', async ({ page }) => {
+    const hits = await answer(page, '**/api/axbeat-lead', sent);
+    await page.goto('/axbeat#base');
+    for (const [typed, copy] of [
+      ['', 'Add your work email first.'],
+      ['dev', 'That’s missing an @, like you@yourchain.xyz.'],
+      ['@base.org', 'Add your name before the @.'],
+      ['dev@', 'Add your domain after the @.'],
+      ['de v@base.org', 'There’s a space in that address. Take it out.'],
+    ]) {
+      await request(page, typed);
+      await expect(form(page).locator('[data-role=said]')).toHaveText(copy);
+    }
+    expect(hits).toHaveLength(0);
+  });
+
+  // [what the page gets, what it says, whether it offers the ready-written email]
+  const OTHER = {
+    'a preview': [json(R.previewFailure.body, R.previewFailure.status), 'This is a preview, so it can’t send requests.', false],
+    'the daily limit': [json(R.dailyLimited.body, R.dailyLimited.status), 'We’ve hit today’s limit for requests.', true],
+    'a crash': [{ status: 500, contentType: 'text/plain', body: 'oops' }, 'Something broke on our end', true],
+  };
+  for (const [name, [reply, copy, mail]] of Object.entries(OTHER)) {
+    test(`${name} gets its own message`, async ({ page }) => {
+      await answer(page, '**/api/axbeat-lead', reply);
+      await page.goto('/axbeat#base');
+      await request(page, R.email);
+      const said = form(page).locator('[data-role=said]');
+      await expect(said).toContainText(copy);
+      await expect(said.locator('a.form-fallback')).toHaveCount(mail ? 1 : 0);
+      await expect(form(page).locator('button')).toBeEnabled();
+    });
+  }
+
+  test('a lost connection and being offline read differently', async ({ page, context }) => {
+    await page.route('**/api/axbeat-lead', (route) => route.abort());
+    await page.goto('/axbeat#base');
+    await request(page, R.email);
+    const said = form(page).locator('[data-role=said]');
+    await expect(said).toContainText('We couldn’t reach our server.');
+    await context.setOffline(true);
+    await form(page).locator('button').click();
+    await expect(said).toHaveText('You look offline. Reconnect and try again.');
   });
 
   test('a 429 holds the form shut for the cooldown, then reopens it', async ({ page }) => {

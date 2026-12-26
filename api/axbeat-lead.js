@@ -233,7 +233,8 @@ const handler = async (req, res) => {
 
   // Validated: this submission now costs per-IP quota, and only now.
   admit.commitRate();
-  if (domainOrGlobalLimited(domain)) return res.status(429).json({ ok: false, error: "rate" });
+  // "daily" so the page doesn't promise that a minute's wait will clear it.
+  if (domainOrGlobalLimited(domain)) return res.status(429).json({ ok: false, error: "rate", reason: "daily" });
 
   const chain = chainLabel(body.chain);
   const key = clientKey(body);
@@ -271,6 +272,11 @@ const handler = async (req, res) => {
 
   if (notionError && !alerted) {
     const status = isNotionTimeout(notionError) ? 504 : 502;
+    // Preview deployments hold no keys on purpose, so every request there ends
+    // here. Saying so stops a tester reading it as the live form being broken.
+    if (process.env.VERCEL_ENV === "preview") {
+      return res.status(status).json({ ok: false, error: "store", reason: "preview" });
+    }
     return res.status(status).json({ ok: false, error: "store" });
   }
 

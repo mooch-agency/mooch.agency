@@ -85,6 +85,10 @@ export const axbeatLead = {
   },
   // Our side failing on an address that passed: Notion refused the write.
   storeFailure: { status: 502, body: { ok: false, error: 'store' } },
+  // The same on a preview deployment, which holds no keys on purpose.
+  previewFailure: { status: 502, body: { ok: false, error: 'store', reason: 'preview' } },
   // Over the per-IP cap of five a minute.
   rateLimited: { status: 429, body: { ok: false, error: 'rate' } },
+  // Over the cap for one email domain, or for the whole day.
+  dailyLimited: { status: 429, body: { ok: false, error: 'rate', reason: 'daily' } },
 };
