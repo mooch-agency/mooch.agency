@@ -147,6 +147,15 @@ button, input { font-family:inherit; }
 }
 .essaylink:hover, .essaylink:focus-visible { color:var(--ink); text-decoration-color:var(--ink); }
 .boardfoot { margin-top:16px; }
+/* The banner under the board, to the AX Task Test page. */
+.offer {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:20px 32px;
+  margin-top:40px; padding:clamp(24px,3vw,36px); border-radius:12px;
+  background:var(--surface); box-shadow:var(--shadow-border);
+}
+.offer p { text-wrap:balance; }
+.offer .offer-h { font-family:var(--serif); font-size:clamp(28px,3vw,38px); line-height:1.05; letter-spacing:-.01em; margin-bottom:6px; }
+.offer .pill { text-decoration:none; }
 /* .detwrap (below) is the same recipe wrapped around an opened row. */
 /* margin-top only applies once open, so the hero's "How it works" pill and
    the per-row "Show N more" toggle both keep their own tight padding when
@@ -867,6 +876,7 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 </tbody></table></div>
 <p class="archnote">Ethscriptions: Archived on 12 Dec 2026, following ETHBEAT’s lead, as it is no longer maintained. Last scores from the 7 Dec 2026 scan.</p>
 <p class="movekey">▲▼ Change in rank since the 14 Dec scan.</p>
+<aside class="offer"><div><p class="offer-h">Agents getting stuck on your L2?</p><p>We’ll help you plug the gaps in 1 week.</p></div><a class="pill" href="/axbeat/task-test">See how <span class="arrow" aria-hidden="true">→</span></a></aside>
 </div>
 <!-- @/AXBEAT-STATIC@ -->
   </section>
@@ -1442,6 +1452,13 @@ function renderA(view) {
        scanned all 22 rows and not found their chain is the one to ask. */
     (DATA.prev ? '<p class="movekey">▲▼ Change in rank since the ' + PREV_WHEN + " scan.</p>" : "") +
     '<p class="boardfoot">' + missingLink("foot") + "</p>" +
+    /* The one mention of the paid offer on this page. No price here: a price
+       beside the ranking makes the ranking look for sale. The no-JS board's
+       copy is in scripts/axbeat-data.mjs (staticBoard); change both. */
+    '<aside class="offer"><div><p class="offer-h">Agents getting stuck on your L2?</p>' +
+      "<p>We’ll help you plug the gaps in 1 week.</p></div>" +
+      '<a class="pill" data-ev="axbeat_tasktest_click" data-where="foot" href="/axbeat/task-test">See how ' +
+      "<span class='arrow' aria-hidden='true'>&rarr;</span></a></aside>" +
     "</div>" +
     "</div>";
   wire(s);

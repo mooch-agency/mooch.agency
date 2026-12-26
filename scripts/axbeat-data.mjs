@@ -932,6 +932,7 @@ ${list.map((r, i) => {
 </tbody></table></div>${(data.archived || []).map((r) => `
 <p class="archnote">${esc(r.name)}: ${esc(r.note)} Last scores from the ${esc(new Date(r.scannedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))} scan.</p>`).join('')}${data.prev ? `
 <p class="movekey">▲▼ Change in rank since the ${esc(prevWhen)} scan.</p>` : ''}
+<aside class="offer"><div><p class="offer-h">Agents getting stuck on your L2?</p><p>We’ll help you plug the gaps in 1 week.</p></div><a class="pill" href="/axbeat/task-test">See how <span class="arrow" aria-hidden="true">→</span></a></aside>
 </div>`;
 }
 

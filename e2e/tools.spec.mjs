@@ -187,6 +187,36 @@ test.describe('creditcards', () => {
   });
 });
 
+// --- /axbeat/task-test: the offer page and the banner that leads to it --------
+
+test.describe('axbeat task test', () => {
+  test('the banner under the board opens the offer page', async ({ page }) => {
+    await page.goto('/axbeat');
+    const banner = page.locator('.offer:visible');
+    await expect(banner).toHaveCount(1);
+    await banner.getByRole('link').click();
+    await expect(page).toHaveURL(/\/axbeat\/task-test$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Fix your AX/);
+  });
+
+  test('each Book a call button reports where it was clicked', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__events = [];
+      window.va = (type, e) => window.__events.push(e);
+    });
+    await page.goto('/axbeat/task-test');
+    // Keep the test on the page: the call link opens cal.eu in a new tab.
+    await page.evaluate(() => window.addEventListener('click', (e) => e.preventDefault()));
+    const book = page.getByRole('link', { name: /Book a call/ });
+    await expect(book).toHaveCount(2);
+    await book.first().click();
+    await book.last().click();
+    const events = await page.evaluate(() =>
+      window.__events.filter((e) => e && e.name === 'tasktest_book').map((e) => e.data.from));
+    expect(events).toEqual(['hero', 'close']);
+  });
+});
+
 // --- /axbeat: a row's report form (api/axbeat-lead.js) ------------------------
 
 test.describe('axbeat', () => {

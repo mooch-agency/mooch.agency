@@ -6,7 +6,7 @@
     "cards:build": "./mooch-cards/og-site.sh && node scripts/stamp-cards.mjs",
     "cards:stamp": "node scripts/stamp-cards.mjs",
     "ci:check": "node scripts/check-site.mjs && node scripts/stamp-cards.mjs --check && node scripts/agent-skills.mjs --check && node scripts/axbeat-data.mjs --check && node scripts/markdown-pages.mjs --check && node scripts/ai-catalog.mjs --check",
-    "ci:validate-html": "html-validate \"*.html\" \"prompts/*.html\"",
+    "ci:validate-html": "html-validate \"*.html\" \"prompts/*.html\" \"axbeat/*.html\"",
     "counts:build": "node scripts/copy-counts.mjs",
     "counts:check": "node scripts/copy-counts.mjs --check",
     "lint": "eslint .",

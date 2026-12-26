@@ -44,5 +44,11 @@ Ethscriptions: Archived on 12 Dec 2026, following ETHBEAT’s lead, as it is no 
 
 ▲▼ Change in rank since the 14 Dec scan.
 
+Agents getting stuck on your L2?
+
+We’ll help you plug the gaps in 1 week.
+
+[See how](https://mooch.agency/axbeat/task-test)
+
 Source: https://mooch.agency/axbeat  
 Contact: hey@mooch.agency

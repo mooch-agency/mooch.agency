@@ -19,7 +19,7 @@
 //
 // What gets stamped
 // -----------------
-//   *.html, prompts/*.html   absolute og:image / twitter:image URLs
+//   every page file          absolute og:image / twitter:image URLs
 //   vercel.json              the `destination` of a retired-card redirect
 //
 // vercel.json matters as much as the pages: a redirect that lands on the bare

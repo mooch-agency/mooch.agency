@@ -318,6 +318,13 @@ page into `data.archived`, shown greyed and unranked under the board, so its
 `/axbeat#<slug>` link still lands (Ethscriptions, 12 Dec). Never type an
 archived row's numbers in.
 
+**AX Task Test (added 26 Dec 2026).** The paid one-week offer has its own page,
+`/axbeat/task-test`, and one banner under the board linking to it. The banner
+exists twice, in the page's script and in `staticBoard()` in
+`scripts/axbeat-data.mjs`: change both. No price on the board itself, so the
+ranking never looks for sale. Events: `axbeat_tasktest_click`,
+`tasktest_book` (`from`: `hero` or `close`), `tasktest_proof`, `tasktest_email`.
+
 Display copy carrying a chain's name or a reader-facing caveat lives in
 `scripts/axbeat-chains.json`, keyed by the brand in ax-audit's targets file.
 Nothing there can change a score.
