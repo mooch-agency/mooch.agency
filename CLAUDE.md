@@ -234,6 +234,11 @@ The public agent-experience board for the top 22 L2s. Two hosts per chain, the
 website and the docs, each ranked on how many of Cloudflare's scored
 agent-readiness checks it passes, republished unaltered.
 
+The page's comments ship to readers, so keep them short: anything longer than a
+few lines goes in `docs/axbeat-notes.md` with a numbered pointer. It is about
+40 KB gzipped; CI fails it past a 2.5s LCP on simulated mobile, and each
+5 KB adds about 25ms.
+
 `https://mooch.agency/axbeat` is the canonical URL and the only place the board is
 served. If a short AXBeat domain is ever bought it becomes a **permanent redirect
 here**, never a second copy: two hosts would split the inbound links and hand
