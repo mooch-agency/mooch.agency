@@ -190,9 +190,9 @@ test.describe('creditcards', () => {
 // --- /ax-task-test: Mooch's offer page, and AXBeat's quiet line to it ----------
 
 test.describe('ax task test', () => {
-  test('the Mooch line under the board opens the offer page', async ({ page }) => {
+  test('the AX line under the board opens the offer page', async ({ page }) => {
     await page.goto('/axbeat');
-    await page.getByRole('link', { name: /Mooch, the team behind AXBeat/ }).click();
+    await page.getByRole('link', { name: /Talk to us about fixing your AX/ }).click();
     await expect(page).toHaveURL(/\/ax-task-test$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Fix your AX/);
   });
@@ -274,7 +274,7 @@ test.describe('axbeat', () => {
     await page.goto('/axbeat');
     const ask = page.locator('.askband');
     await ask.getByLabel('Your work email').fill('sam@somechain.xyz');
-    await ask.getByRole('button', { name: /Get the report/ }).click();
+    await ask.getByRole('button', { name: /Get your report/ }).click();
     await expect(ask).toContainText('On its way to sam@somechain.xyz');
     expect(hits).toHaveLength(1);
     expect(hits[0].postDataJSON()).toMatchObject({ email: 'sam@somechain.xyz', chain: '' });

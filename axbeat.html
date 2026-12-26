@@ -354,7 +354,6 @@ table.board tr.archived .brand { font-weight:400; }
 table.board tr.archived .chainlogo,
 table.board tr.archived .barmeter { filter:grayscale(1); opacity:.5; }
 .archtag { margin-left:8px; font-family:var(--mono); font-size:9.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted-small); }
-.archnote { font-size:12px; color:var(--muted-small); margin-top:8px; }
 table.board tr.row.hit { background:var(--hi); box-shadow:inset 3px 0 0 var(--claude); }
 /* The whole row is the hit target. The chevron stays the real button, so the
    row keeps its table semantics and the control keeps its aria state; a click
@@ -399,7 +398,6 @@ table.board tr.row:focus-visible {
 .mv-up { color:var(--success); }
 .mv-down { color:var(--error); }
 .mv-new { font-size:9.5px; font-weight:400; text-transform:uppercase; letter-spacing:.08em; color:var(--muted-small); }
-.movekey { font-size:12px; color:var(--muted-small); margin-top:8px; }
 
 
 /* The builder name as a bordered tag, not loose mono text. Why: docs/axbeat-notes.md, note 7. */
@@ -776,10 +774,8 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 <tr id="facet"><td class="rank">22</td><td><span class="chainname"><img class="chainlogo" src="/axbeat-logos/facet.png" alt="" width="20" height="20" loading="lazy"><span class="brand">Facet</span></span><span class="brandurl">facet.org</span></td><td><span class="snum">0/18</span> Not Ready</td><td><span class="snum">8/18</span> Agent-Integrated</td></tr>
 <tr id="ethscriptions" class="archived"><td class="rank"></td><td><span class="chainname"><img class="chainlogo" src="/axbeat-logos/ethscriptions.png" alt="" width="20" height="20" loading="lazy"><span class="brand">Ethscriptions</span><span class="archtag">Archived</span></span><span class="brandurl">ethscriptions.com</span></td><td><span class="snum">0/18</span> Not Ready</td><td><span class="snum">7/18</span> Agent-Integrated</td></tr>
 </tbody></table></div>
-<p class="archnote">Ethscriptions: Archived on 12 Dec 2026, following ETHBEAT’s lead, as it is no longer maintained. Last scores from the 7 Dec 2026 scan.</p>
-<p class="movekey">▲▼ Change in rank since the 14 Dec scan.</p>
-<aside class="askband"><div><p class="askband-h">Get your L2’s full report.</p><p>We send these by hand, so give it a day.</p></div><a class="pill" href="mailto:hey@mooch.agency?subject=AXBeat%3A%20report%20request">Get the report <span class="arrow" aria-hidden="true">→</span></a></aside>
-<p class="boardfoot"><a class="secondary" href="/ax-task-test">Mooch, the team behind AXBeat, helps L2s fix their AX.</a></p>
+<aside class="askband"><div><p class="askband-h">Get the full report</p><p>Get the full AXBeat report for your L2 with what to fix first.</p></div><a class="pill" href="mailto:hey@mooch.agency?subject=AXBeat%3A%20report%20request">Get your report <span class="arrow" aria-hidden="true">→</span></a></aside>
+<p class="boardfoot"><a class="secondary" href="/ax-task-test">Talk to us about fixing your AX</a></p>
 </div>
 <!-- @/AXBEAT-STATIC@ -->
   </section>
@@ -1075,7 +1071,7 @@ function leadForm(chain, inputId, domain, from) {
         '<input id="' + inputId + '" type="email" autocomplete="email" spellcheck="false" ' +
           (busy ? "disabled " : "") +
           'placeholder="you@' + esc(domain) + '"></span>' +
-      '<button class="pill" type="submit"' + (busy ? " disabled" : "") + ">Get " + (from === "card" ? "your" : "the") + " report <span class='arrow'>&rarr;</span></button>" +
+      '<button class="pill" type="submit"' + (busy ? " disabled" : "") + ">Get " + (from === "row" ? "the" : "your") + " report <span class='arrow'>&rarr;</span></button>" +
       '<span class="said" role="status" data-role="said">' + (busy ? "Sending…" : "") + "</span>" +
     "</form>";
 }
@@ -1115,12 +1111,9 @@ function aiCell(view) {
 /* The essay that makes the case for AX and launched the board (14 Oct 2026). */
 var ESSAY_URL = "https://moochagency.substack.com/p/ax-ux-for-the-other-half-of-the-web";
 
-function missingLink(where) {
-  return '<a class="secondary" data-ev="axbeat_missing_click" data-where="' + esc(where) + '" ' +
-    'href="mailto:hey@mooch.agency?subject=' + encodeURIComponent("AXBeat: a missing L2") +
-    "&body=" + encodeURIComponent(
-      "Which chain is missing:\n\nIts website:\nIts docs:\n\nAnything we should know about which address is the real one:\n"
-    ) + '">Your L2 missing? Let us know.</a>';
+function questionsLink(where) {
+  return '<a class="secondary" data-ev="axbeat_questions_click" data-where="' + esc(where) + '" ' +
+    'href="mailto:hey@mooch.agency?subject=' + encodeURIComponent("AXBeat: a question") + '">Questions? Email us.</a>';
 }
 
 /* --- shared page furniture --------------------------------------------------- */
@@ -1293,25 +1286,17 @@ function renderA(view) {
       "</tr>";
     }).join("") +
     "</tbody></table></div>" +
-    (DATA.archived || []).map(function (r) {
-      return '<p class="archnote">' + esc(r.name) + ": " + esc(r.note) + " Last scores from the " +
-        new Date(r.scannedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) +
-        " scan.</p>";
-    }).join("") +
     '<div class="empty" data-role="empty" hidden><p>No chain on the board matches that.</p></div>' +
-    /* Under the board rather than in "How it works": the reader who has just
-       scanned all 22 rows and not found their chain is the one to ask. */
-    (DATA.prev ? '<p class="movekey">▲▼ Change in rank since the ' + PREV_WHEN + " scan.</p>" : "") +
-    '<p class="boardfoot">' + missingLink("foot") + "</p>" +
+    '<p class="boardfoot">' + questionsLink("foot") + "</p>" +
     /* The page's main ask, since 26 Dec 2026: the same report form as in each
        row, for a reader who never opened one. The paid offer is one quiet line
-       under it, named as Mooch's, with no price: AXBeat measures, Mooch fixes.
+       under it, with no price: AXBeat measures, Mooch fixes.
        The no-JS copy of both is in scripts/axbeat-data.mjs (staticBoard). */
-    '<aside class="askband" id="report"><div><p class="askband-h">Get your L2’s full report.</p>' +
-      "<p>We send these by hand, so give it a day.</p></div>" +
+    '<aside class="askband" id="report"><div><p class="askband-h">Get the full report</p>' +
+      "<p>Get the full AXBeat report for your L2 with what to fix first.</p></div>" +
       '<div class="askband-form">' + leadForm("", "board-cta-email", "yourchain.xyz", "foot") + "</div></aside>" +
     '<p class="boardfoot"><a class="secondary" data-ev="axbeat_tasktest_click" data-where="foot" href="/ax-task-test">' +
-      "Mooch, the team behind AXBeat, helps L2s fix their AX.</a></p>" +
+      "Talk to us about fixing your AX</a></p>" +
     "</div>" +
     "</div>";
   wire(s);
@@ -1445,7 +1430,7 @@ function wire(section) {
 
   /* Each row's form is built lazily, inside its own panel the first time it
      opens (fillPanel calls wireReportForms(pad) itself). The tracked links are not
-     lazy (the essay link and missingLink() are in the initial markup), so
+     lazy (the essay link and questionsLink() are in the initial markup), so
      wireEvLinks still runs once, here, against the whole section. */
   wireEvLinks(section);
 

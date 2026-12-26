@@ -296,7 +296,7 @@ Two rules that are easy to break by accident:
 
 **Rank moves (added 5 Nov 2026).** Each score carries a triangle and count
 (▲3, ▼4) for places gained or lost since the last published board, with the
-date under the board. Rules:
+date in its tooltip and screen-reader text. Rules:
 
 - The move is a **rank** move from the board's own ordering (checks found, then
   value secured), never from Cloudflare's level. On 2 Nov Starknet dropped 3rd
@@ -318,7 +318,7 @@ it adds later (Lens, 12 Dec, rank 22: a newcomer goes last on the tie-break so
 no locked chain moves). A chain ETHBEAT moves to another category but still
 lists stays (BOB, now in Others): we rank L2s. A chain ETHBEAT archives leaves
 ax-audit's targets and is marked `archived: { on, note }` in
-`scripts/axbeat-chains.json`; the bake freezes its last published row off the
+`scripts/axbeat-chains.json` (the note is a record for us, not shown); the bake freezes its last published row off the
 page into `data.archived`, shown greyed and unranked under the board, so its
 `/axbeat#<slug>` link still lands (Ethscriptions, 12 Dec). Never type an
 archived row's numbers in.
@@ -331,8 +331,8 @@ named a report new readers knew nothing about. It appears about five rows into
 the board, hides while another report form is on screen, and stays gone once
 closed or once a request is sent (`axbeat_card_show`, `_open`, `_close`).
 Mooch's paid offer, the AX Task Test, is a Mooch page, `/ax-task-test`, never
-one under `/axbeat`. The board links to it with one quiet line that names
-Mooch and shows no price, and the page says paying never changes a rank. Both
+one under `/axbeat`. The board links to it with one quiet line that shows
+no price, and the page says paying never changes a rank. Both
 the ask and the line exist twice, in the page's script and in `staticBoard()`
 in `scripts/axbeat-data.mjs`: change both. Events: `axbeat_tasktest_click`,
 `tasktest_book` (`from`: `hero` or `close`), `tasktest_proof`, `tasktest_email`.
