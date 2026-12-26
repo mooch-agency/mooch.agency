@@ -1671,6 +1671,7 @@ function wire(section) {
 function leadError(why, reason, domain) {
   if (why === "email") {
     return { text: reason === "blocklist" ? domain + " is a throwaway email service. Use your work email." :
+      reason === "domain" ? "Check the part after the @. “" + domain + "” isn’t a full domain." :
       reason === "mx" ? domain + " doesn’t take email. Check the spelling." :
       "Check the part before the @. Something in it isn’t allowed." };
   }
@@ -1788,6 +1789,11 @@ function wireReportForms(root) {
         live.querySelectorAll("input, button").forEach(function (el) { el.disabled = false; });
         var liveSaid = live.querySelector("[data-role=said]");
         if (!liveSaid) return;
+        /* Sending disabled the field, which dropped the cursor. Put it back if
+           the address is what needs fixing and the reader hasn't moved on. */
+        if (why === "email" && document.activeElement === document.body) {
+          live.querySelector("input").focus({ preventScroll: true });
+        }
         if (!err.mail) { liveSaid.textContent = err.text; return; }
         // Our side failed (server, store, network): hand over a ready-written
         // email so the request still reaches us. See form-state.js.

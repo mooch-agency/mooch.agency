@@ -131,7 +131,14 @@ function domainOrGlobalLimited(domain) {
 // The local part only. No @, no spaces, no routing tricks, and short enough that
 // nothing downstream has to think about length.
 function localPartOk(s) {
-  return typeof s === "string" && /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}$/.test(s) && !s.startsWith(".") && !s.endsWith(".");
+  return typeof s === "string" && /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}$/.test(s) && !s.startsWith(".") && !s.endsWith(".") && !s.includes("..");
+}
+
+// A whole domain: dot-separated labels and a real ending. Asked before the
+// blocklist, because Mailchecker answers false for a malformed address too,
+// and "dev@base" was being told that base is a throwaway email service.
+function domainOk(s) {
+  return s.length <= 253 && /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(s);
 }
 
 // The opened row's chain name, as a label for people to read. Display names
@@ -222,6 +229,9 @@ const handler = async (req, res) => {
 
   if (!localPartOk(local)) {
     return res.status(400).json({ ok: false, error: "email", reason: "syntax" });
+  }
+  if (!domainOk(domain)) {
+    return res.status(400).json({ ok: false, error: "email", reason: "domain" });
   }
   const email = `${local}@${domain}`;
   if (!Mailchecker.isValid(email)) {

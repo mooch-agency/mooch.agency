@@ -77,6 +77,8 @@ export const axbeatLead = {
     // Passes the page's own check (text either side of an @) but not the
     // endpoint's: a local part may not start with a dot.
     syntax: { email: '.dev@base.org', status: 400, body: { ok: false, error: 'email', reason: 'syntax' } },
+    // Not a whole domain. Must not fall through to the blocklist's answer.
+    domain: { email: 'dev@base', status: 400, body: { ok: false, error: 'email', reason: 'domain' } },
     // On Mailchecker's disposable-address list.
     blocklist: { email: 'dev@mailinator.com', status: 400, body: { ok: false, error: 'email', reason: 'blocklist' } },
     // A domain that takes no mail. The unit test fakes the DNS lookup to say

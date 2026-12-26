@@ -301,6 +301,7 @@ test.describe('axbeat', () => {
   // our side broke and invited them to email us a bad address.
   const ADDRESS_COPY = {
     syntax: 'Check the part before the @. Something in it isn’t allowed.',
+    domain: 'Check the part after the @. “base” isn’t a full domain.',
     blocklist: 'mailinator.com is a throwaway email service. Use your work email.',
     mx: 'no-mail.invalid doesn’t take email. Check the spelling.',
   };
