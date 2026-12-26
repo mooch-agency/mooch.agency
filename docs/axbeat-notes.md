@@ -308,3 +308,11 @@ the page, so an open fired from here would silently drop its axbeat_row_open
 event, the one that says a link sent to a chain was actually followed. Instant,
 not the page's smooth scroll: the reader has just arrived, there is nothing to
 animate from.
+
+## 24. Self-hosted headline font
+
+The largest thing painted on mobile waits for Instrument Serif. From Google it
+needs two more origins (the stylesheet, then the font), which put the page over
+the 2.5s mobile budget on some runs and under it on others (26 Dec 2026: 2.57s
+in CI, 1.55s to 2.58s locally). The same font from `/fonts` measured 1.73s on
+all three local runs. `unblocked.html` does the same for the same reason.
