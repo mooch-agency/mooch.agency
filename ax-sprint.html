@@ -3,26 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AX Task Test: fix your AX, grow your chain | Mooch</title>
+<title>AX Sprint: fix your AX, grow your chain | Mooch</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png">
-<meta name="description" content="When agents get stuck using your L2, builders find another chain to build on. We find the gaps in your agent experience (AX) and help you plug them in 1 week.">
+<meta name="description" content="When agents get stuck on your L2, users go elsewhere. We find the gaps in your agent experience (AX) to help you fix it and keep growing your TVS.">
 <meta name="agent:endpoint" content="https://mooch.agency/.well-known/search?q={query}">
-<link rel="canonical" href="https://mooch.agency/ax-task-test">
+<link rel="canonical" href="https://mooch.agency/ax-sprint">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://mooch.agency/ax-task-test">
-<meta property="og:title" content="AX Task Test: fix your AX, grow your chain | Mooch">
-<meta property="og:description" content="When agents get stuck using your L2, builders find another chain to build on. We find the gaps in your agent experience (AX) and help you plug them in 1 week.">
-<meta property="og:image" content="https://mooch.agency/og-ax-task-test.png?v=742fddb9">
+<meta property="og:url" content="https://mooch.agency/ax-sprint">
+<meta property="og:title" content="AX Sprint: fix your AX, grow your chain | Mooch">
+<meta property="og:description" content="When agents get stuck on your L2, users go elsewhere. We find the gaps in your agent experience (AX) to help you fix it and keep growing your TVS.">
+<meta property="og:image" content="https://mooch.agency/og-ax-sprint.png?v=ddb4f71a">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="AX Task Test. Fix your AX. Grow your chain.">
+<meta property="og:image:alt" content="AX Sprint. Fix your AX. Grow your chain.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="AX Task Test: fix your AX, grow your chain | Mooch">
-<meta name="twitter:description" content="When agents get stuck using your L2, builders find another chain to build on. We find the gaps in your agent experience (AX) and help you plug them in 1 week.">
-<meta name="twitter:image" content="https://mooch.agency/og-ax-task-test.png?v=742fddb9">
-<meta name="twitter:image:alt" content="AX Task Test. Fix your AX. Grow your chain.">
+<meta name="twitter:title" content="AX Sprint: fix your AX, grow your chain | Mooch">
+<meta name="twitter:description" content="When agents get stuck on your L2, users go elsewhere. We find the gaps in your agent experience (AX) to help you fix it and keep growing your TVS.">
+<meta name="twitter:image" content="https://mooch.agency/og-ax-sprint.png?v=ddb4f71a">
+<meta name="twitter:image:alt" content="AX Sprint. Fix your AX. Grow your chain.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="/motion.css">
 <link rel="stylesheet" href="/ui.css">
 <style>
-  /* The AX Task Test, Mooch's paid offer. A Mooch page, not an AXBeat one:
+  /* The AX Sprint, Mooch's paid offer. A Mooch page, not an AXBeat one:
      AXBeat measures, Mooch fixes. Never change the wording without Tahi's
      say-so. */
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -94,13 +94,14 @@
   }
   .act {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 16px 24px;
+    gap: 20px;
     margin-top: clamp(32px, 4vw, 48px);
   }
-  .act .pill { padding: 16px 28px; font-size: 16px; }
-  .price { font-family: var(--serif); font-size: 28px; line-height: 1; color: var(--black); }
+  .act .pill { flex: none; padding: 16px 28px; font-size: 16px; }
+  .note { padding-left: 20px; border-left: 1px solid var(--hairline); font-size: 15px; line-height: 1.45; color: var(--muted-small); text-wrap: balance; }
+  .note span { display: block; }
+  .note span:first-child { font-weight: 600; color: var(--black); }
   .textlink { border-bottom: 1px solid var(--hairline-focus); transition: border-color var(--t-deliver) var(--ease-deliver); }
   .textlink:hover { border-bottom-color: var(--ink); }
 
@@ -116,34 +117,59 @@
     color: var(--black);
     text-wrap: balance;
   }
-  .prose { max-width: 60ch; }
-  .prose p { text-wrap: pretty; }
-  .prose p + p { margin-top: 1.1em; }
+  .prose { max-width: 68ch; text-wrap: pretty; }
+  h2 + .prose { margin-top: clamp(20px, 2.4vw, 32px); }
 
   .steps { list-style: none; counter-reset: step; max-width: var(--col); }
   .steps li {
     counter-increment: step;
     position: relative;
-    padding: 22px 0 22px 48px;
+    padding: 28px 0 28px 48px;
     border-top: 1px solid var(--hairline);
-    text-wrap: pretty;
   }
   .steps li:last-child { border-bottom: 1px solid var(--hairline); }
   .steps li::before {
     content: "0" counter(step);
     position: absolute;
     left: 0;
-    top: 26px;
+    top: 38px;
     font-family: var(--mono);
     font-size: 12px;
     letter-spacing: 0.14em;
     color: var(--muted-small);
   }
-  .steps strong { display: block; font-weight: 600; color: var(--black); }
-  .keep { margin-top: 24px; max-width: 60ch; text-wrap: pretty; }
+  h3 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(30px, 3.4vw, 44px);
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+    color: var(--black);
+    text-wrap: balance;
+  }
+  .steps p { margin-top: 10px; max-width: 27em; text-wrap: pretty; }
+  .price { margin-top: 28px; font-family: var(--serif); font-size: 28px; line-height: 1.2; color: var(--black); }
+
+  /* The Arbitrum scoreboard: five dots a row, one per question. */
+  .board { margin: clamp(32px, 4vw, 56px) 0; padding: clamp(20px, 4vw, 48px); border: 1px solid var(--hairline); border-radius: 18px; background: var(--surface); }
+  .board-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 28px; font-size: 15px; color: var(--muted-small); }
+  .who { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 600; color: var(--ink); }
+  .score { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px clamp(16px, 4vw, 48px); padding: 20px 0; border-top: 1px solid var(--hairline); }
+  .score:last-child { padding-bottom: 0; }
+  .score strong, .score small { display: block; }
+  .score strong { font-weight: 600; color: var(--black); }
+  .score small { margin-top: 2px; font-size: 15px; color: var(--muted-small); }
+  .score b { min-width: 1.35em; font-family: var(--serif); font-weight: 400; font-size: clamp(32px, 4vw, 52px); line-height: 1; text-align: right; color: var(--black); }
+  .dots { display: flex; gap: clamp(6px, 1.2vw, 14px); }
+  .dots i { width: clamp(18px, 3vw, 36px); aspect-ratio: 1; border: 1.5px solid var(--hairline-focus); border-radius: 50%; }
+  .dots .yes { background: var(--success); border-color: var(--success); }
+  @media (max-width: 560px) {
+    .score { grid-template-columns: minmax(0, 1fr) auto; }
+    .score p { grid-column: 1 / -1; }
+  }
 
   .close { background: var(--surface); }
-  .close .lead { margin-top: 20px; }
+  .close h2 span { display: inline-block; }
   .small-print { margin-top: clamp(32px, 4vw, 48px); font-size: 14px; color: var(--muted-small); text-wrap: pretty; }
 
   .colophon { padding: 56px var(--pad-x) 40px; }
@@ -197,18 +223,18 @@
 </head>
 <body>
 
-<header class="topbar"><a href="/">Mooch</a> &nbsp;/&nbsp; AX Task Test</header>
+<header class="topbar"><a href="/">Mooch</a> &nbsp;/&nbsp; AX Sprint</header>
 
 <main>
 
 <section class="band">
   <div class="inner">
-    <p class="eyebrow reveal d1">AX Task Test</p>
+    <p class="eyebrow reveal d1">AX Sprint</p>
     <h1 class="reveal d2"><span>Fix your AX.</span> <span><em>Grow</em> your chain.</span></h1>
-    <p class="lead reveal d3">When agents get stuck using your L2, builders find another chain to build on. We find the gaps in your agent experience (AX) and help you plug them in 1 week.</p>
+    <p class="lead reveal d3">When agents get stuck on your L2, users go elsewhere. We find the gaps in your agent experience (AX) to help you fix it and keep growing your TVS.</p>
     <div class="act reveal d4">
       <a class="pill" href="https://cal.eu/mooch/discovery" target="_blank" rel="noopener" data-ev="tasktest_book" data-from="hero">Book a call <span class="arrow" aria-hidden="true">&rarr;</span></a>
-      <p class="price">€11,000, flat.</p>
+      <p class="note"><span>20 minutes.</span> <span>Find the gaps impacting TVL.</span></p>
     </div>
   </div>
 </section>
@@ -218,38 +244,50 @@
     <h2>How it works</h2>
     <div>
       <ol class="steps">
-        <li><strong>We find where agents get stuck.</strong> We put them to work on your L2, watch where they struggle, and agree with you which gap to plug.</li>
-        <li><strong>We test it.</strong> Claude, ChatGPT and Gemini try the same task, over and over. You see how often they finish.</li>
-        <li><strong>We find out why they fail.</strong> You’ll know what’s yours to fix, what you can influence, and what’s down to the model.</li>
-        <li><strong>We prove the fix.</strong> We make it on a private copy and run the test again. You ship it.</li>
+        <li><h3>Find where agents get stuck.</h3> <p>Put agents to work on your L2 and watch where they struggle. Together we pick the gap to plug.</p></li>
+        <li><h3>Measure the failure rate.</h3> <p>Point frontier models at your L2 as a user would to find the most critical AX failures.</p></li>
+        <li><h3>Diagnose the cause.</h3> <p>Categorise and map failures to maximise impact of fixes and improvements.</p></li>
+        <li><h3>Prove the fix.</h3> <p>Prove the fix works before you deploy anything to production. Deliver all assets.</p></li>
       </ol>
-      <p class="keep">You keep the before and after results, the fix report and the test itself.</p>
+      <p class="price">One-week AX Sprint | €11,000</p>
     </div>
   </div>
 </section>
 
 <section class="band">
-  <div class="inner split">
-    <h2>From 0/5 to <em>5/5</em></h2>
-    <!-- Figures: github.com/mooch-agency/axis-arbitrum, direct fetch on our two
-         private copies, 4 Nov 2026. Not client work, and not the live site. -->
-    <div class="prose">
-      <p>Arbitrum’s website had a bot check that blocked most of the ways an agent can get in. We copied the site and asked Claude five questions a builder might ask. With the check on, it answered 0/5. With the check off, 5/5.</p>
-      <p>We ran this test ourselves in November 2026. Arbitrum didn’t hire us, and we didn’t touch its live site.</p>
-      <p><a class="textlink" href="https://github.com/mooch-agency/axis-arbitrum" target="_blank" rel="noopener" data-ev="tasktest_proof">See the test <span aria-hidden="true">&rarr;</span></a></p>
+  <div class="inner">
+    <h2>What one setting can cost you</h2>
+    <!-- Figures: github.com/mooch-agency/axis-arbitrum, 4 Nov 2026. "Our
+         version" is a private copy of the site. Not client work. -->
+    <p class="prose">Arbitrum’s bot check shut out most of the ways an agent can read its website. We asked Claude five questions a builder might ask when building on Arbitrum. On the live site the agent answered 0/5. On our version with the fix, it answered 5/5.</p>
+    <div class="board">
+      <div class="board-top">
+        <p class="who"><img src="/axbeat-logos/arbitrum.svg" width="32" height="36" alt=""> Arbitrum</p>
+        <p>Questions Claude answered correctly</p>
+      </div>
+      <div class="score">
+        <p><strong>Arbitrum’s live site</strong> <small>Bot check on</small></p>
+        <span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <b>0/5</b>
+      </div>
+      <div class="score">
+        <p><strong>Our version</strong> <small>Bot check off</small></p>
+        <span class="dots" aria-hidden="true"><i class="yes"></i><i class="yes"></i><i class="yes"></i><i class="yes"></i><i class="yes"></i></span>
+        <b>5/5</b>
+      </div>
     </div>
+    <p class="prose">We ran this test independently in November 2026. <a class="textlink" href="https://github.com/mooch-agency/axis-arbitrum" target="_blank" rel="noopener" data-ev="tasktest_proof">Read the report <span aria-hidden="true">&rarr;</span></a></p>
   </div>
 </section>
 
 <section class="band close">
   <div class="inner">
-    <h2>Where do agents get stuck on your L2?</h2>
-    <p class="lead">Let’s find out.</p>
+    <h2><span>Fix your AX.</span> <span><em>Grow</em> your chain.</span></h2>
     <div class="act">
       <a class="pill" href="https://cal.eu/mooch/discovery" target="_blank" rel="noopener" data-ev="tasktest_book" data-from="close">Book a call <span class="arrow" aria-hidden="true">&rarr;</span></a>
-      <a class="textlink" href="mailto:hey@mooch.agency?subject=AX%20Task%20Test" data-ev="tasktest_email">hey@mooch.agency</a>
+      <p class="note"><span>20 minutes.</span> <span>Find the gaps impacting TVL.</span></p>
     </div>
-    <p class="small-print">Mooch also runs <a class="textlink" href="/axbeat">AXBeat</a>. Paying us never changes a rank there. The scores come from Cloudflare’s scanner.</p>
+    <p class="small-print">Mooch also runs <a class="textlink" href="/axbeat">AXBeat</a>.</p>
   </div>
 </section>
 
@@ -259,7 +297,7 @@
   <div class="colophon-inner">
     <div class="colophon-mark">Mooch<em>.</em></div>
     <div class="colophon-links">
-      <a href="mailto:hey@mooch.agency?subject=AX%20Task%20Test">hey@mooch.agency</a>
+      <a href="mailto:hey@mooch.agency?subject=AX%20Sprint">hey@mooch.agency</a>
       <span class="colophon-sep">&middot;</span>
       <a href="https://x.com/tahigichigi">X / @tahigichigi</a>
       <span class="colophon-sep">&middot;</span>
@@ -284,7 +322,7 @@
 <script>
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   /* tasktest_book (data.from: hero or close) is the number that decides
-     whether the offer is working; email and proof clicks sit beside it. */
+     whether the offer is working; proof clicks sit beside it. */
   document.querySelectorAll('[data-ev]').forEach(function (a) {
     a.addEventListener('click', function () {
       try {

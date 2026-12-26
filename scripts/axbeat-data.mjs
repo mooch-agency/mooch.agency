@@ -931,7 +931,7 @@ ${list.map((r, i) => {
     `<td><span class="snum">${r.docs.found}/${r.docs.total}</span> ${esc(r.docs.levelName)}</td></tr>`).join('')}
 </tbody></table></div>
 <aside class="askband"><div><p class="askband-h">Get the full report</p><p>Get the full AXBeat report for your L2 with what to fix first.</p></div><a class="pill" href="mailto:hey@mooch.agency?subject=AXBeat%3A%20report%20request">Get your report <span class="arrow" aria-hidden="true">→</span></a></aside>
-<p class="boardfoot"><a class="secondary" href="/ax-task-test">Talk to us about fixing your AX</a></p>
+<p class="boardfoot"><a class="secondary" href="/ax-sprint">Talk to us about fixing your AX</a></p>
 </div>`;
 }
 

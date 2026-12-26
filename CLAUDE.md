@@ -330,12 +330,13 @@ a chain). The card replaced a button in the hero, which crowded the fold and
 named a report new readers knew nothing about. It appears about five rows into
 the board, hides while another report form is on screen, and stays gone once
 closed or once a request is sent (`axbeat_card_show`, `_open`, `_close`).
-Mooch's paid offer, the AX Task Test, is a Mooch page, `/ax-task-test`, never
-one under `/axbeat`. The board links to it with one quiet line that shows
-no price, and the page says paying never changes a rank. Both
+Mooch's paid offer, the AX Sprint, is a Mooch page, `/ax-sprint` (it was the
+AX Task Test at `/ax-task-test` for a day, which redirects), never one under
+`/axbeat`. The board links to it with one quiet line that shows
+no price. Both
 the ask and the line exist twice, in the page's script and in `staticBoard()`
 in `scripts/axbeat-data.mjs`: change both. Events: `axbeat_tasktest_click`,
-`tasktest_book` (`from`: `hero` or `close`), `tasktest_proof`, `tasktest_email`.
+`tasktest_book` (`from`: `hero` or `close`), `tasktest_proof`.
 
 Display copy carrying a chain's name or a reader-facing caveat lives in
 `scripts/axbeat-chains.json`, keyed by the brand in ax-audit's targets file.

@@ -46,7 +46,7 @@ Get the full AXBeat report for your L2 with what to fix first.
 
 [Get your report](mailto:hey@mooch.agency?subject=AXBeat%3A%20report%20request)
 
-[Talk to us about fixing your AX](https://mooch.agency/ax-task-test)
+[Talk to us about fixing your AX](https://mooch.agency/ax-sprint)
 
 Source: https://mooch.agency/axbeat  
 Contact: hey@mooch.agency
