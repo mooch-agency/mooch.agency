@@ -187,13 +187,13 @@ test.describe('creditcards', () => {
   });
 });
 
-// --- /ax-task-test: Mooch's offer page, and AXBeat's quiet line to it ----------
+// --- /ax-sprint: Mooch's offer page, and AXBeat's quiet line to it ----------
 
-test.describe('ax task test', () => {
+test.describe('ax sprint', () => {
   test('the AX line under the board opens the offer page', async ({ page }) => {
     await page.goto('/axbeat');
     await page.getByRole('link', { name: /Talk to us about fixing your AX/ }).click();
-    await expect(page).toHaveURL(/\/ax-task-test$/);
+    await expect(page).toHaveURL(/\/ax-sprint$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Fix your AX/);
   });
 
@@ -202,7 +202,7 @@ test.describe('ax task test', () => {
       window.__events = [];
       window.va = (type, e) => window.__events.push(e);
     });
-    await page.goto('/ax-task-test');
+    await page.goto('/ax-sprint');
     // Keep the test on the page: the call link opens cal.eu in a new tab.
     await page.evaluate(() => window.addEventListener('click', (e) => e.preventDefault()));
     const book = page.getByRole('link', { name: /Book a call/ });
