@@ -187,6 +187,34 @@ test.describe('creditcards', () => {
   });
 });
 
+// --- /ax-task-test: Mooch's offer page, and AXBeat's quiet line to it ----------
+
+test.describe('ax task test', () => {
+  test('the Mooch line under the board opens the offer page', async ({ page }) => {
+    await page.goto('/axbeat');
+    await page.getByRole('link', { name: /Mooch, the team behind AXBeat/ }).click();
+    await expect(page).toHaveURL(/\/ax-task-test$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Fix your AX/);
+  });
+
+  test('each Book a call button reports where it was clicked', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__events = [];
+      window.va = (type, e) => window.__events.push(e);
+    });
+    await page.goto('/ax-task-test');
+    // Keep the test on the page: the call link opens cal.eu in a new tab.
+    await page.evaluate(() => window.addEventListener('click', (e) => e.preventDefault()));
+    const book = page.getByRole('link', { name: /Book a call/ });
+    await expect(book).toHaveCount(2);
+    await book.first().click();
+    await book.last().click();
+    const events = await page.evaluate(() =>
+      window.__events.filter((e) => e && e.name === 'tasktest_book').map((e) => e.data.from));
+    expect(events).toEqual(['hero', 'close']);
+  });
+});
+
 // --- /axbeat: a row's report form (api/axbeat-lead.js) ------------------------
 
 test.describe('axbeat', () => {
@@ -200,6 +228,27 @@ test.describe('axbeat', () => {
     await form(page).locator('input').fill(email);
     await form(page).locator('button').click();
   }
+
+  test('the report button at the top lands in the form under the board', async ({ page }) => {
+    await page.goto('/axbeat');
+    await page.getByRole('link', { name: /Get your L2’s full report/ }).click();
+    const field = page.locator('.askband').getByLabel('Your work email');
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport();
+  });
+
+  test('the form under the board sends a request with no chain, and stays sent on the other view', async ({ page }) => {
+    const hits = await answer(page, '**/api/axbeat-lead', json({ ok: true }));
+    await page.goto('/axbeat');
+    const ask = page.locator('.askband');
+    await ask.getByLabel('Your work email').fill('sam@somechain.xyz');
+    await ask.getByRole('button', { name: /Get the report/ }).click();
+    await expect(ask).toContainText('On its way to sam@somechain.xyz');
+    expect(hits).toHaveLength(1);
+    expect(hits[0].postDataJSON()).toMatchObject({ email: 'sam@somechain.xyz', chain: '' });
+    await page.locator('[data-view="docs"]').click();
+    await expect(page.locator('.askband')).toContainText('On its way to sam@somechain.xyz');
+  });
 
   test('a report request is sent and the form becomes the confirmation', async ({ page }) => {
     const hits = await answer(page, '**/api/axbeat-lead', sent);

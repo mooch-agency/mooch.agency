@@ -44,5 +44,13 @@ Ethscriptions: Archived on 12 Dec 2026, following ETHBEAT’s lead, as it is no 
 
 ▲▼ Change in rank since the 14 Dec scan.
 
+Get your L2’s full report.
+
+We send these by hand, so give it a day.
+
+[Get the report](mailto:hey@mooch.agency?subject=AXBeat%3A%20report%20request)
+
+[Mooch, the team behind AXBeat, helps L2s fix their AX.](https://mooch.agency/ax-task-test)
+
 Source: https://mooch.agency/axbeat  
 Contact: hey@mooch.agency

@@ -318,6 +318,17 @@ page into `data.archived`, shown greyed and unranked under the board, so its
 `/axbeat#<slug>` link still lands (Ethscriptions, 12 Dec). Never type an
 archived row's numbers in.
 
+**AXBeat measures, Mooch fixes (added 26 Dec 2026).** AXBeat's main action is
+requesting a report: the form in each opened row, and again under the board
+(events carry `from`: `row` or `foot`; the one under the board sends no chain).
+A button at the top jumps to that form (`axbeat_report_jump`).
+Mooch's paid offer, the AX Task Test, is a Mooch page, `/ax-task-test`, never
+one under `/axbeat`. The board links to it with one quiet line that names
+Mooch and shows no price, and the page says paying never changes a rank. Both
+the ask and the line exist twice, in the page's script and in `staticBoard()`
+in `scripts/axbeat-data.mjs`: change both. Events: `axbeat_tasktest_click`,
+`tasktest_book` (`from`: `hero` or `close`), `tasktest_proof`, `tasktest_email`.
+
 Display copy carrying a chain's name or a reader-facing caveat lives in
 `scripts/axbeat-chains.json`, keyed by the brand in ax-audit's targets file.
 Nothing there can change a score.

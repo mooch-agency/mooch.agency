@@ -932,6 +932,8 @@ ${list.map((r, i) => {
 </tbody></table></div>${(data.archived || []).map((r) => `
 <p class="archnote">${esc(r.name)}: ${esc(r.note)} Last scores from the ${esc(new Date(r.scannedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }))} scan.</p>`).join('')}${data.prev ? `
 <p class="movekey">▲▼ Change in rank since the ${esc(prevWhen)} scan.</p>` : ''}
+<aside class="askband"><div><p class="askband-h">Get your L2’s full report.</p><p>We send these by hand, so give it a day.</p></div><a class="pill" href="mailto:hey@mooch.agency?subject=AXBeat%3A%20report%20request">Get the report <span class="arrow" aria-hidden="true">→</span></a></aside>
+<p class="boardfoot"><a class="secondary" href="/ax-task-test">Mooch, the team behind AXBeat, helps L2s fix their AX.</a></p>
 </div>`;
 }
 
