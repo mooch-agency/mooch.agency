@@ -147,15 +147,16 @@ button, input { font-family:inherit; }
 }
 .essaylink:hover, .essaylink:focus-visible { color:var(--ink); text-decoration-color:var(--ink); }
 .boardfoot { margin-top:16px; }
-/* The banner under the board, to the AX Task Test page. */
-.offer {
+/* The report ask under the board, the page's main action. */
+.askband {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:20px 32px;
   margin-top:40px; padding:clamp(24px,3vw,36px); border-radius:12px;
   background:var(--surface); box-shadow:var(--shadow-border);
 }
-.offer p { text-wrap:balance; }
-.offer .offer-h { font-family:var(--serif); font-size:clamp(28px,3vw,38px); line-height:1.05; letter-spacing:-.01em; margin-bottom:6px; }
-.offer .pill { text-decoration:none; }
+.askband p { text-wrap:balance; }
+.askband .askband-h { font-family:var(--serif); font-size:clamp(28px,3vw,38px); line-height:1.05; letter-spacing:-.01em; margin-bottom:6px; }
+.askband .pill { text-decoration:none; }
+.askband-form { flex:0 1 460px; min-width:0; }
 /* .detwrap (below) is the same recipe wrapped around an opened row. */
 /* margin-top only applies once open, so the hero's "How it works" pill and
    the per-row "Show N more" toggle both keep their own tight padding when
@@ -598,8 +599,8 @@ table.board td.detail { background:var(--surface); padding:0; }
 .checkmore { margin-top:8px; font-size:11.5px; }
 
 /* --- the report ask, inside the opened panel --------------------------------
-   The only lead form on the board (a board-wide card used to sit at the foot
-   too; killed 17 Sep, since nobody scrolls a 22-row board to reach it). It
+   One of two places the form appears: the other is .askband under the board,
+   back since 26 Dec after a foot card was cut on 17 Sep. This one
    lands in the found column's own empty space: found is usually the
    shorter of the two lists here, and the grid stretches both columns to the
    taller one's height, so a short Found list already leaves a blank run
@@ -876,7 +877,8 @@ form.mail { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 </tbody></table></div>
 <p class="archnote">Ethscriptions: Archived on 12 Dec 2026, following ETHBEAT’s lead, as it is no longer maintained. Last scores from the 7 Dec 2026 scan.</p>
 <p class="movekey">▲▼ Change in rank since the 14 Dec scan.</p>
-<aside class="offer"><div><p class="offer-h">Agents getting stuck on your L2?</p><p>We’ll help you plug the gaps in 1 week.</p></div><a class="pill" href="/axbeat/task-test">See how <span class="arrow" aria-hidden="true">→</span></a></aside>
+<aside class="askband"><div><p class="askband-h">Get your L2’s full report.</p><p>We send these by hand, so give it a day.</p></div><a class="pill" href="mailto:hey@mooch.agency?subject=AXBeat%3A%20report%20request">Get the report <span class="arrow" aria-hidden="true">→</span></a></aside>
+<p class="boardfoot"><a class="secondary" href="/ax-task-test">Mooch, the team behind AXBeat, helps L2s fix their AX.</a></p>
 </div>
 <!-- @/AXBEAT-STATIC@ -->
   </section>
@@ -1163,8 +1165,7 @@ function checksPanel(view, row, id) {
     checkColumns(found, missing, ch, id, row, unconfirmedBlock(view));
 }
 /* The report ask, inside the panel (Tahi's call, 17 Sep), after a spell living
-   as one board-wide card at the foot, since retired: nobody scrolls a 22-row
-   board to reach a card at the bottom of it.
+   as one board-wide card at the foot. Since 26 Dec 2026 it is in both places.
    One field, a whole work email. The board is no longer a domain allowlist
    (see api/axbeat-lead.js), so there is nothing left to fix a domain to, and
    row.domain only ever fills the placeholder, a hint rather than a constraint.
@@ -1189,26 +1190,29 @@ function liveLeadForm(chain) {
   }
   return null;
 }
-function rowCta(row, id) {
-  var inputId = id + "-cta-email";
-  var lead = LEADS[row.name];
-  if (lead && lead.state === "sent") {
-    /* Already sent (possibly on the other view): the confirmation, not a
-       fresh form that would invite a second identical request. */
-    return '<div class="rowcta">' + sentMarkup(lead.email) + "</div>";
-  }
+/* The form itself, or the confirmation once this chain's request is sent
+   (possibly on the other view): a fresh form there would invite a second
+   identical request. chain is "" for the form under the board, which posts no
+   chain; the endpoint takes that. */
+function leadForm(chain, inputId, domain) {
+  var lead = LEADS[chain];
+  if (lead && lead.state === "sent") return sentMarkup(lead.email);
   var busy = lead && lead.state === "submitting";
   var ds = busy ? "submitting" : "idle";
-  return '<div class="rowcta">' +
-    '<p class="ctalabel">Get ' + esc(row.name) + '’s full report.</p>' +
-    '<form class="mail" novalidate data-state="' + ds + '" data-chain="' + esc(row.name) + '">' +
+  return '<form class="mail" novalidate data-state="' + ds + '" data-chain="' + esc(chain) + '">' +
       '<span class="mailfield"><label class="sr" for="' + inputId + '">Your work email</label>' +
         '<input id="' + inputId + '" type="email" autocomplete="email" spellcheck="false" ' +
           (busy ? "disabled " : "") +
-          'placeholder="you@' + esc(row.domain || "yourchain.xyz") + '"></span>' +
+          'placeholder="you@' + esc(domain) + '"></span>' +
       '<button class="pill" type="submit"' + (busy ? " disabled" : "") + ">Get the report <span class='arrow'>&rarr;</span></button>" +
       '<span class="said" role="status" data-role="said">' + (busy ? "Sending…" : "") + "</span>" +
-    "</form></div>";
+    "</form>";
+}
+function rowCta(row, id) {
+  var lead = LEADS[row.name];
+  return '<div class="rowcta">' +
+    (lead && lead.state === "sent" ? "" : '<p class="ctalabel">Get ' + esc(row.name) + "’s full report.</p>") +
+    leadForm(row.name, id + "-cta-email", row.domain || "yourchain.xyz") + "</div>";
 }
 /* What built the docs, or "Not detected" when nothing on the builder list was
    found. The build script picks this out of Cloudflare's detection list; see
@@ -1452,13 +1456,15 @@ function renderA(view) {
        scanned all 22 rows and not found their chain is the one to ask. */
     (DATA.prev ? '<p class="movekey">▲▼ Change in rank since the ' + PREV_WHEN + " scan.</p>" : "") +
     '<p class="boardfoot">' + missingLink("foot") + "</p>" +
-    /* The one mention of the paid offer on this page. No price here: a price
-       beside the ranking makes the ranking look for sale. The no-JS board's
-       copy is in scripts/axbeat-data.mjs (staticBoard); change both. */
-    '<aside class="offer"><div><p class="offer-h">Agents getting stuck on your L2?</p>' +
-      "<p>We’ll help you plug the gaps in 1 week.</p></div>" +
-      '<a class="pill" data-ev="axbeat_tasktest_click" data-where="foot" href="/axbeat/task-test">See how ' +
-      "<span class='arrow' aria-hidden='true'>&rarr;</span></a></aside>" +
+    /* The page's main ask, since 26 Dec 2026: the same report form as in each
+       row, for a reader who never opened one. The paid offer is one quiet line
+       under it, named as Mooch's, with no price: AXBeat measures, Mooch fixes.
+       The no-JS copy of both is in scripts/axbeat-data.mjs (staticBoard). */
+    '<aside class="askband"><div><p class="askband-h">Get your L2’s full report.</p>' +
+      "<p>We send these by hand, so give it a day.</p></div>" +
+      '<div class="askband-form">' + leadForm("", "board-cta-email", "yourchain.xyz") + "</div></aside>" +
+    '<p class="boardfoot"><a class="secondary" data-ev="axbeat_tasktest_click" data-where="foot" href="/ax-task-test">' +
+      "Mooch, the team behind AXBeat, helps L2s fix their AX.</a></p>" +
     "</div>" +
     "</div>";
   wire(s);
@@ -1590,12 +1596,15 @@ function wire(section) {
     });
   }
 
-  /* Every form.mail is now built lazily, inside a row's own panel the first
-     time it opens (fillPanel calls wireReportForms(pad) itself), so there is
-     nothing of that kind to wire here at render. The tracked links are not
+  /* Each row's form is built lazily, inside its own panel the first time it
+     opens (fillPanel calls wireReportForms(pad) itself). The tracked links are not
      lazy (the essay link and missingLink() are in the initial markup), so
      wireEvLinks still runs once, here, against the whole section. */
   wireEvLinks(section);
+
+  /* The form under the board. form-state.js is deferred, so at the first
+     render it isn't here yet: DOMContentLoaded wires that one, below. */
+  if (window.moochForm) wireReportForms(section);
 }
 
 /* Pessimistic: the form locks while the request is in flight and only says it
@@ -1646,7 +1655,7 @@ function wireReportForms(root) {
       // Domain is for analytics context only; the server derives nothing
       // from it any more (no board lookup left to check it against).
       var domain = at > 0 ? email.slice(at + 1).toLowerCase() : "";
-      var ctx = { domain: domain };
+      var ctx = { domain: domain, from: f.dataset.chain ? "row" : "foot" };
       var chain = f.dataset.chain || "";
       if (chain) ctx.chain = chain;
 
@@ -1664,16 +1673,16 @@ function wireReportForms(root) {
       }
 
       m.to("submitting");
-      if (chain) LEADS[chain] = { state: "submitting", email: email };
+      LEADS[chain] = { state: "submitting", email: email };
       said.textContent = "Sending…";
       track("axbeat_report_submit", ctx);
 
       function settle(out, forcedWhy) {
         // The render may have been replaced while the request flew, so the
         // outcome goes to the chain's live form, not the captured one.
-        var live = chain ? liveLeadForm(chain) : f;
+        var live = liveLeadForm(chain);
         if (out && out.ok) {
-          if (chain) LEADS[chain] = { state: "sent", email: email };
+          LEADS[chain] = { state: "sent", email: email };
           if (live) {
             /* Replace the form with the confirmation: leaving a live field
                under a "we got it" line invites a second identical request. */
@@ -1683,7 +1692,7 @@ function wireReportForms(root) {
           track("axbeat_report_ok", ctx);
           return;
         }
-        if (chain) delete LEADS[chain];
+        delete LEADS[chain];
         /* The copy keys on `error`, the kind of failure ("email", "rate",
            "store"). An address rejection also carries `reason`, the check
            that refused it (syntax, blocklist, mx), which only analytics
@@ -1775,7 +1784,10 @@ function openFromHash() {
   tr.classList.remove("rise");
   tr.scrollIntoView({ block: "start", behavior: "instant" });
 }
-document.addEventListener("DOMContentLoaded", openFromHash);
+document.addEventListener("DOMContentLoaded", function () {
+  wireReportForms(document);
+  openFromHash();
+});
 window.addEventListener("hashchange", openFromHash);
 })();
 </script>

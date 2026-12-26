@@ -26,7 +26,7 @@
 //                          a count on the Perks pill
 //
 // Scoping: we check the pages the site actually ships: every *.html at the repo
-// root plus prompts/ and axbeat/, MINUS a documented exclusion list of templates, dev
+// root plus prompts/*.html, MINUS a documented exclusion list of templates, dev
 // tools, redirect targets and noindex lab pages (see site-files.mjs). We do
 // NOT walk audit/, node_modules/, api/, docs/ or pg-rewriter/: those are not
 // site pages.

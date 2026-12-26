@@ -1,7 +1,7 @@
 // Vercel serverless function: AXBeat's report request.
 //
-// The board's only lead form lives inside each opened row (axbeat.html's
-// rowCta). It takes one field, a whole work email address, and posts it with
+// The board's lead form lives inside each opened row and under the board (axbeat.html's
+// leadForm). It takes one field, a whole work email address, and posts it with
 // the opened row's chain name (added 12 Dec 2026, so the alert says which
 // report was asked for). The chain is a display label only: it is cleaned,
 // never checked against the board, and a lead without one is still taken. This writes one row to the same Notion "Inbound

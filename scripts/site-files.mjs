@@ -19,7 +19,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
-// Non-shipped pages, excluded from the indexable-site checks.
+// Non-shipped repo-root/prompts pages, excluded from the indexable-site checks.
 // Kept explicit so a genuinely NEW page (not listed here, not in the sitemap)
 // trips the index-hygiene check instead of slipping through silently.
 export const EXCLUDED = new Set([
@@ -35,21 +35,15 @@ export const EXCLUDED = new Set([
   'og-explorations.html',           // share-card review page (noindex, not in sitemap)
 ]);
 
-// The subfolders that hold pages: prompts/ (the prompt pages) and axbeat/
-// (pages that hang off the board, like /axbeat/task-test).
-export const PAGE_DIRS = ['prompts', 'axbeat'];
-
-// Every .html at the repo root plus in PAGE_DIRS, sorted. We do NOT walk
+// Every .html at the repo root plus prompts/*.html, sorted. We do NOT walk
 // audit/, node_modules/, api/, docs/ or pg-rewriter/: those are not site pages.
 export function allHtmlFiles(root) {
   const rootHtml = readdirSync(root).filter((f) => f.endsWith('.html'));
-  const nested = PAGE_DIRS.flatMap((dir) => {
-    const abs = path.join(root, dir);
-    return existsSync(abs)
-      ? readdirSync(abs).filter((f) => f.endsWith('.html')).map((f) => `${dir}/${f}`)
-      : [];
-  });
-  return [...rootHtml, ...nested].sort();
+  const promptsDir = path.join(root, 'prompts');
+  const promptsHtml = existsSync(promptsDir)
+    ? readdirSync(promptsDir).filter((f) => f.endsWith('.html')).map((f) => `prompts/${f}`)
+    : [];
+  return [...rootHtml, ...promptsHtml].sort();
 }
 
 // The pages the site actually ships: everything above minus EXCLUDED.
