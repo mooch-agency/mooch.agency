@@ -346,7 +346,7 @@ test.describe('axbeat', () => {
     await page.goto('/axbeat#base');
     for (const [typed, copy] of [
       ['', 'Add your work email first.'],
-      ['dev', 'That’s missing an @, like you@yourchain.xyz.'],
+      ['dev', 'That’s missing an @.'],
       ['@base.org', 'Add your name before the @.'],
       ['dev@', 'Add your domain after the @.'],
       ['de v@base.org', 'There’s a space in that address. Take it out.'],

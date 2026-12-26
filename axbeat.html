@@ -1059,7 +1059,7 @@ function liveLeadForm(key) {
    (possibly on the other view): a fresh form there would invite a second
    identical request. from says which of the three places this is: "row", "foot"
    or "card". Outside a row chain is "", and the endpoint takes that. */
-function leadForm(chain, inputId, domain, from) {
+function leadForm(chain, inputId, from) {
   var key = chain || from;
   var lead = LEADS[key];
   if (lead && lead.state === "sent") return sentMarkup(lead.email);
@@ -1070,7 +1070,7 @@ function leadForm(chain, inputId, domain, from) {
       '<span class="mailfield"><label class="sr" for="' + inputId + '">Your work email</label>' +
         '<input id="' + inputId + '" type="email" autocomplete="email" spellcheck="false" ' +
           (busy ? "disabled " : "") +
-          'placeholder="you@' + esc(domain) + '"></span>' +
+          'placeholder="Your work email"></span>' +
       '<button class="pill" type="submit"' + (busy ? " disabled" : "") + ">Get " + (from === "row" ? "the" : "your") + " report <span class='arrow'>&rarr;</span></button>" +
       '<span class="said" role="status" data-role="said">' + (busy ? "Sending…" : "") + "</span>" +
     "</form>";
@@ -1079,7 +1079,7 @@ function rowCta(row, id) {
   var lead = LEADS[row.name];
   return '<div class="rowcta">' +
     (lead && lead.state === "sent" ? "" : '<p class="ctalabel">Get ' + esc(row.name) + "’s full report.</p>") +
-    leadForm(row.name, id + "-cta-email", row.domain || "yourchain.xyz", "row") + "</div>";
+    leadForm(row.name, id + "-cta-email", "row") + "</div>";
 }
 /* What built the docs, or "Not detected" when nothing on the builder list was found. Why: docs/axbeat-notes.md, note 19. */
 function platformText(p) {
@@ -1294,7 +1294,7 @@ function renderA(view) {
        The no-JS copy of both is in scripts/axbeat-data.mjs (staticBoard). */
     '<aside class="askband" id="report"><div><p class="askband-h">Get the full report</p>' +
       "<p>Get the full AXBeat report for your L2 with what to fix first.</p></div>" +
-      '<div class="askband-form">' + leadForm("", "board-cta-email", "yourchain.xyz", "foot") + "</div></aside>" +
+      '<div class="askband-form">' + leadForm("", "board-cta-email", "foot") + "</div></aside>" +
     '<p class="boardfoot"><a class="secondary" data-ev="axbeat_tasktest_click" data-where="foot" href="/ax-task-test">' +
       "Talk to us about fixing your AX</a></p>" +
     "</div>" +
@@ -1472,7 +1472,7 @@ function addressError(email) {
   var at = email.lastIndexOf("@");
   return !email ? "Add your work email first." :
     /\s/.test(email) ? "There’s a space in that address. Take it out." :
-    at === -1 ? "That’s missing an @, like you@yourchain.xyz." :
+    at === -1 ? "That’s missing an @." :
     at === 0 ? "Add your name before the @." :
     at === email.length - 1 ? "Add your domain after the @." : "";
 }
@@ -1649,7 +1649,7 @@ var reportCard = (function () {
   }
   open.addEventListener("click", function () {
     track("axbeat_card_open");
-    slot.innerHTML = leadForm("", "card-cta-email", "yourchain.xyz", "card");
+    slot.innerHTML = leadForm("", "card-cta-email", "card");
     slot.hidden = false;
     el.dataset.open = "true";
     open.hidden = true;
