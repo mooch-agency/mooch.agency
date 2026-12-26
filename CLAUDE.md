@@ -321,6 +321,7 @@ archived row's numbers in.
 **AXBeat measures, Mooch fixes (added 26 Dec 2026).** AXBeat's main action is
 requesting a report: the form in each opened row, and again under the board
 (events carry `from`: `row` or `foot`; the one under the board sends no chain).
+A button at the top jumps to that form (`axbeat_report_jump`).
 Mooch's paid offer, the AX Task Test, is a Mooch page, `/ax-task-test`, never
 one under `/axbeat`. The board links to it with one quiet line that names
 Mooch and shows no price, and the page says paying never changes a rank. Both

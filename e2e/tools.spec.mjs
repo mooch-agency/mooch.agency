@@ -229,6 +229,14 @@ test.describe('axbeat', () => {
     await form(page).locator('button').click();
   }
 
+  test('the report button at the top lands in the form under the board', async ({ page }) => {
+    await page.goto('/axbeat');
+    await page.getByRole('link', { name: /Get your L2’s full report/ }).click();
+    const field = page.locator('.askband').getByLabel('Your work email');
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport();
+  });
+
   test('the form under the board sends a request with no chain, and stays sent on the other view', async ({ page }) => {
     const hits = await answer(page, '**/api/axbeat-lead', json({ ok: true }));
     await page.goto('/axbeat');

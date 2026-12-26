@@ -153,6 +153,9 @@ button, input { font-family:inherit; }
   margin-top:40px; padding:clamp(24px,3vw,36px); border-radius:12px;
   background:var(--surface); box-shadow:var(--shadow-border);
 }
+.herolinks .pill { margin-top:20px; text-decoration:none; }
+@media (min-width:721px) { .herolinks .pilltoggle, .herolinks .essaylink { margin-top:20px; } }
+.askband { scroll-margin-top:96px; }
 .askband p { text-wrap:balance; }
 .askband .askband-h { font-family:var(--serif); font-size:clamp(28px,3vw,38px); line-height:1.05; letter-spacing:-.01em; margin-bottom:6px; }
 .askband .pill { text-decoration:none; }
@@ -1290,6 +1293,10 @@ function hero(o) {
        stacked line and made it read as clutter. Beside the pill it is
        visible without a click and the disclosure is back to one paragraph. */
     '<div class="herolinks">' +
+    /* The page's main action, at the top too (Tahi, 26 Dec 2026): few readers
+       scroll past 22 rows to the form. Jumps to it; see wireReportJump(). */
+    '<a class="pill" href="#report" data-role="report-jump" data-ev="axbeat_report_jump" data-where="hero">' +
+      "Get your L2’s full report <span class='arrow' aria-hidden='true'>&rarr;</span></a>" +
     '<button class="moretoggle pilltoggle" type="button" aria-expanded="false" aria-controls="' + o.methodId + '" ' +
       'data-ev="axbeat_method_open">' +
       '<span class="chev" aria-hidden="true">&rsaquo;</span>How it works</button>' +
@@ -1460,7 +1467,7 @@ function renderA(view) {
        row, for a reader who never opened one. The paid offer is one quiet line
        under it, named as Mooch's, with no price: AXBeat measures, Mooch fixes.
        The no-JS copy of both is in scripts/axbeat-data.mjs (staticBoard). */
-    '<aside class="askband"><div><p class="askband-h">Get your L2’s full report.</p>' +
+    '<aside class="askband" id="report"><div><p class="askband-h">Get your L2’s full report.</p>' +
       "<p>We send these by hand, so give it a day.</p></div>" +
       '<div class="askband-form">' + leadForm("", "board-cta-email", "yourchain.xyz") + "</div></aside>" +
     '<p class="boardfoot"><a class="secondary" data-ev="axbeat_tasktest_click" data-where="foot" href="/ax-task-test">' +
@@ -1601,6 +1608,7 @@ function wire(section) {
      lazy (the essay link and missingLink() are in the initial markup), so
      wireEvLinks still runs once, here, against the whole section. */
   wireEvLinks(section);
+  wireReportJump(section);
 
   /* The form under the board. form-state.js is deferred, so at the first
      render it isn't here yet: DOMContentLoaded wires that one, below. */
@@ -1738,6 +1746,22 @@ function wireReportForms(root) {
           settle(null, "network");
         });
     });
+  });
+}
+
+/* The hero's report button: scrolls to the form and puts the cursor in it. Done
+   here rather than by the link, because following #report moves focus off the
+   field again. Once the request is sent there is no field, so the link works
+   as a plain one. */
+function wireReportJump(root) {
+  var a = root.querySelector("[data-role=report-jump]");
+  if (!a) return;
+  a.addEventListener("click", function (e) {
+    var input = document.getElementById("board-cta-email");
+    if (!input || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    document.getElementById("report").scrollIntoView({ block: "center" });
+    input.focus({ preventScroll: true });
   });
 }
 
