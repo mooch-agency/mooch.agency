@@ -31,7 +31,7 @@ To search the site, `GET https://mooch.agency/.well-known/search?q={query}` retu
 
 ## Measures
 
-- [AXBeat](https://mooch.agency/axbeat): The top 22 Ethereum Layer 2s ranked on agent experience, website and docs scored separately. Each host scores on how many of Cloudflare's 18 scored agent-readiness checks it passes, republished unaltered, re-scanned weekly.
+- [AXBeat](https://mooch.agency/axbeat): The top Ethereum Layer 2s ranked on agent experience, website and docs scored separately. Each host scores on how many of Cloudflare's 18 scored agent-readiness checks it passes, republished unaltered, re-scanned weekly.
 - [AX Sprint](https://mooch.agency/ax-sprint): One-week AX Sprint for L2 teams, €11,000. When agents get stuck on your L2, users go elsewhere. We find the gaps in your agent experience (AX) to help you fix it and keep growing your TVS.
 - [AX: UX for the other half of the web](https://moochagency.substack.com/p/ax-ux-for-the-other-half-of-the-web): The essay behind AXBeat. What agent experience is, how it extends UX, the five readiness checks that matter for most websites, and what the first AXBeat scans found.
 

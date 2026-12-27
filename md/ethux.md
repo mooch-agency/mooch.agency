@@ -162,7 +162,7 @@ We're working on [AXBeat](https://mooch.agency/axbeat). AX is how well AI agents
 ## § 06 Related work
 
 - [ethereum.org Plain-English rewrites of the core pages, for the Ethereum Foundation.](https://mooch.agency/ethereum)
-- [AXBeat The top 22 Layer 2s (networks built on top of Ethereum), ranked on how well AI agents can read their website and docs.](https://mooch.agency/axbeat)
+- [AXBeat The top Layer 2s (networks built on top of Ethereum), ranked on how well AI agents can read their website and docs.](https://mooch.agency/axbeat)
 - [Octant UX research that made Ethereum public-goods funding make sense.](https://mooch.agency/octant)
 - [zkSync Content, voice and information architecture for zkSync Era's public launch.](https://mooch.agency/zksync)
 - [Open-source skills/deslop, a content audit and more: our own skills for AI agents, free to install.](https://github.com/mooch-agency/skills)
