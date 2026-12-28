@@ -12,23 +12,23 @@ We run the [Cloudflare agent-readiness scanner](https://blog.cloudflare.com/agen
 
 [What is AX?](https://moochagency.substack.com/p/ax-ux-for-the-other-half-of-the-web) Our essay on agent experience, and why we built AXBeat.
 
-The top 22 Layer 2s by value secured, with how many of Cloudflare's scored agent-readiness checks each passed for their website and their docs, scanned 21 December 2026.
+The top 22 Layer 2s by value secured, with how many of Cloudflare's scored agent-readiness checks each passed for their website and their docs, scanned 28 December 2026.
 
 | # | Chain | Website score | Docs score |
 | --- | --- | --- | --- |
 | 1 | Aztec aztec.network | 13/18 Agent-Integrated | 6/18 Agent-Readable |
-| 2 | BOB gobob.xyz | 10/18 Agent-Native | 4/18 , up 3 places since 14 Dec Basic Web Presence |
+| 2 | BOB gobob.xyz | 10/18 Agent-Native | 4/18 , down 1 place since 21 Dec Basic Web Presence |
 | 3 | Base base.org | 8/17 Agent-Integrated | 10/17 Agent-Integrated |
-| 4 | INTMAX intmax.io | 4/18 Basic Web Presence | 1/18 Not Ready |
-| 5 | Optimism optimism.io | 3/18 Basic Web Presence | 10/18 Agent-Integrated |
-| 6 | Mantle mantle.xyz | 3/18 Basic Web Presence | 8/18 Agent-Integrated |
-| 7 | Lighter lighter.xyz | 3/18 Basic Web Presence | 8/18 Agent-Integrated |
-| 8 | Starknet starknet.io | 3/18 Basic Web Presence | 9/18 Agent-Integrated |
+| 4 | Starknet starknet.io | 4/18 , up 4 places since 21 Dec Basic Web Presence | 9/18 Agent-Integrated |
+| 5 | INTMAX intmax.io | 4/18 , down 1 place since 21 Dec Basic Web Presence | 1/18 Not Ready |
+| 6 | Optimism optimism.io | 3/18 , down 1 place since 21 Dec Basic Web Presence | 10/18 Agent-Integrated |
+| 7 | Mantle mantle.xyz | 3/18 , down 1 place since 21 Dec Basic Web Presence | 8/18 Agent-Integrated |
+| 8 | Lighter lighter.xyz | 3/18 , down 1 place since 21 Dec Basic Web Presence | 8/18 Agent-Integrated |
 | 9 | Linea linea.build | 3/18 Basic Web Presence | 7/18 Agent-Integrated |
-| 10 | Ink inkonchain.com | 3/18 Basic Web Presence | 3/18 , down 1 place since 14 Dec Basic Web Presence |
-| 11 | ZKsync zksync.io | 3/18 Basic Web Presence | 3/18 , down 1 place since 14 Dec Basic Web Presence |
+| 10 | Ink inkonchain.com | 3/18 Basic Web Presence | 3/18 , down 1 place since 21 Dec Basic Web Presence |
+| 11 | ZKsync zksync.io | 3/18 Basic Web Presence | 3/18 , down 1 place since 21 Dec Basic Web Presence |
 | 12 | Morph morph.network | 3/18 Basic Web Presence | 1/18 Not Ready |
-| 13 | Katana katana.network | 3/18 Basic Web Presence | 3/18 , down 1 place since 14 Dec Basic Web Presence |
+| 13 | Katana katana.network | 3/18 Basic Web Presence | 5/18 , up 3 places since 21 Dec Basic Web Presence |
 | 14 | Abstract abs.xyz | 3/18 Basic Web Presence | 9/18 Agent-Integrated |
 | 15 | Scroll scroll.io | 3/18 Basic Web Presence | 1/18 Not Ready |
 | 16 | Taiko taiko.xyz | 3/18 Basic Web Presence | 3/18 Basic Web Presence |
