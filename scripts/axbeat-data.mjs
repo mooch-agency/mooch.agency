@@ -400,7 +400,10 @@ function noValue(key, check, why) {
 function checkValueFrom(key, check) {
   if (HTTP_STATUS_KEYS.has(key)) {
     const v = httpStatusFrom(key, check);
-    if (v === null) return noValue(key, check, 'no fetch of its own target path');
+    if (v === null) {
+      // --check only has the message to go on, so a fail that has a word carries it.
+      return (check.status !== 'pass' && fail2xxWord(check.message)) || noValue(key, check, 'no fetch of its own target path');
+    }
     // Any pass must show the 2xx that earned it.
     if (check.status === 'pass' && !/^2/.test(v)) return noValue(key, check, `passed on HTTP ${v}`);
     if (check.status !== 'pass' && /^2/.test(v)) {

@@ -110,6 +110,15 @@ test('unknown wording publishes with no tag and does not move the status', () =>
   for (const k of ['robotsTxtAiRules', 'linkHeaders', 'apiCatalog']) assert.equal(now.checks[k].s, was.checks[k].s, k);
 });
 
+test('a fail with known wording but no fetch of its own path bakes its word', () => {
+  const r = bake((scan) => {
+    const c = checksOf(scan, 0).a2aAgentCard;
+    Object.assign(c, { status: 'fail', message: 'Invalid A2A Agent Card: no name', evidence: [] });
+  });
+  assert.equal(r.build.status, 0, r.build.stderr);
+  assert.equal(r.check.status, 0, r.check.stderr);
+});
+
 test('a host Cloudflare could not scan still holds the board', () => {
   const r = bake((scan) => { scan.results[0].error = 'poll failed (HTTP 500)'; });
   assert.equal(r.build.status, 2);
