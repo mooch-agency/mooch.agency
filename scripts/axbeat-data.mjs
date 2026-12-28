@@ -221,15 +221,15 @@ function flattenChecks(agentReadiness) {
 //   HTTP_STATUS_KEYS  the verdict IS a fetch's response code, the resource is
 //                      there or it isn't, so the panel shows that code
 //                      straight off the scan's own evidence. Never invented:
-//                      if a check named here carries no fetch evidence, the
-//                      build dies rather than making one up.
+//                      a check named here with no fetch evidence is baked
+//                      with no value (see noValue).
 //   WORD_RULES         the verdict comes from parsing what was fetched (or,
 //                      for dnsAid, from a DNS-over-HTTPS lookup that always
 //                      answers 200 whatever it finds, which would actively
 //                      mislead as a "status"). These map Cloudflare's own
 //                      message to one of a fixed, exhaustively-listed words,
 //                      the same pattern as policyFromMessage below: a
-//                      reworded message dies the build instead of a guess.
+//                      reworded message is baked with no value, never a guess.
 //
 // Checks in neither family (the payment checks, and webBotAuth's neutral
 // informational check) carry no panel value; scoredChecks() never shows them.
@@ -253,8 +253,8 @@ const HTTP_STATUS_KEYS = new Set([
 //
 // Every key in HTTP_STATUS_KEYS has an entry, and the paths are the ones this
 // scan actually requests. A check whose target path never appears in its own
-// evidence stops the build rather than falling back to a fetch that answers a
-// different question.
+// evidence is baked with no value rather than falling back to a fetch that
+// answers a different question.
 const TARGET_PATHS = {
   robotsTxt: /\/robots\.txt/i,
   sitemap: /sitemap/i,
@@ -373,6 +373,9 @@ const FAIL_2XX_RULES = [
   [/exists but/i, 'invalid'],
   [/appears invalid/i, 'invalid'],
   [/has no valid entries/i, 'invalid'],
+  // A2A Agent Card, first seen 28 Dec 2026 on Base: "Invalid A2A Agent Card:
+  // Missing or empty required field ...", a file that is there but unusable.
+  [/^Invalid /i, 'invalid'],
 ];
 function fail2xxWord(message) {
   for (const [re, word] of FAIL_2XX_RULES) {
@@ -381,24 +384,35 @@ function fail2xxWord(message) {
   return null;
 }
 
+// Wording this file does not know never holds the board (since 28 Dec 2026, when
+// one new sentence about Base's agent card stopped all 44 rows). The value is only
+// the small tag beside a check's name: the pass or fail, and so the score and the
+// rank, is Cloudflare's status, which is read separately. So an unreadable value is
+// baked as null, which the panel draws as no tag, and the bake lists it so a rule
+// can be added. Never guess a word here, and never fall back to a 2xx code on a
+// fail: that reads as a pass.
+const unreadable = [];
+function noValue(key, check, why) {
+  unreadable.push(`${key} (${check.status}): ${why}: "${check.message}"`);
+  return null;
+}
+
 function checkValueFrom(key, check) {
   if (HTTP_STATUS_KEYS.has(key)) {
     const v = httpStatusFrom(key, check);
-    if (v === null) die(`${key}: no fetch of its own target path to read a status from`);
+    if (v === null) {
+      // --check only has the message to go on, so a fail that has a word carries it.
+      return (check.status !== 'pass' && fail2xxWord(check.message)) || noValue(key, check, 'no fetch of its own target path');
+    }
+    // Any pass must show the 2xx that earned it.
+    if (check.status === 'pass' && !/^2/.test(v)) return noValue(key, check, `passed on HTTP ${v}`);
     if (check.status !== 'pass' && /^2/.test(v)) {
-      const word = fail2xxWord(check.message);
-      if (word === null) {
-        die(`${key} failed with HTTP ${v}, and its message is not one the panel knows how to ` +
-          `word, so it would print a passing-looking code under Missing: "${check.message}"`);
-      }
-      return word;
+      return fail2xxWord(check.message) ?? noValue(key, check, `failed on HTTP ${v}, unknown message`);
     }
     return v;
   }
   if (WORD_RULES[key]) {
-    const v = wordFrom(key, check.message);
-    if (v === null) die(`unrecognised ${key} message, so its panel value cannot be read: "${check.message}"`);
-    return v;
+    return wordFrom(key, check.message) ?? noValue(key, check, 'unknown message');
   }
   // A scored check in neither family is one Cloudflare has added since. It
   // still publishes, with a blank value, so say so rather than hold the week.
@@ -548,9 +562,9 @@ function hostFrom(row) {
 // Read off Cloudflare's robotsTxtAiRules check rather than parsed here, and
 // derived at build time rather than in the page, so the page never has to
 // match on a scanner's prose at runtime. The known message forms are listed
-// exhaustively and an unrecognised one stops the build: a reworded message
-// that silently fell through to a default would misreport what a host's
-// robots.txt actually says.
+// exhaustively and an unrecognised one is baked as null (unknown) with a
+// warning: a reworded message that silently fell through to a default would
+// misreport what a host's robots.txt actually says.
 //
 //   named      robots.txt names AI crawlers (GPTBot, ClaudeBot and friends)
 //   blanket    robots.txt exists, one wildcard rule covers every crawler
@@ -586,9 +600,8 @@ function aiPolicyFrom(check) {
   // No check at all is a scan that never ran it: no evidence of a robots.txt
   // either way, so this is the same bucket as an explicit "no robots.txt".
   if (!check) return 'no-robots';
-  const policy = policyFromMessage(check.message);
-  if (policy) return policy;
-  return die(`unrecognised robotsTxtAiRules message, so the AI access policy cannot be read: "${check.message}"`);
+  // An unknown message is already listed by checkValueFrom, which reads the same table.
+  return policyFromMessage(check.message);
 }
 
 // ---------------------------------------------------------------------------
@@ -1106,20 +1119,15 @@ function check() {
     for (const view of ['site', 'docs']) {
       const h = r[view];
       if (!h) continue;
-      want(AI_POLICIES.includes(h.ai),
+      want(h.ai === null || AI_POLICIES.includes(h.ai),
         `${r.name} ${view}: AI access policy "${h.ai}" is not one of ${AI_POLICIES.join(', ')}`);
-      const m = h.checks?.robotsTxtAiRules?.m;
-      if (typeof m !== 'string') continue;
-      const expect = policyFromMessage(m);
+      const rules = h.checks?.robotsTxtAiRules;
+      if (!rules) continue;
       // Same verdict the build would reach, including its refusal to guess: a
-      // message neither of them recognises is a failure here, not a default.
-      want(expect !== null,
-        `${r.name} ${view}: robotsTxtAiRules message is one neither the build nor this check recognises, ` +
-        `so the AI access policy cannot be verified: "${m}"`);
-      if (expect !== null) {
-        want(h.ai === expect,
-          `${r.name} ${view}: AI access policy is "${h.ai}" but the check message reads "${expect}"`);
-      }
+      // message neither of them recognises has to be null here, never a default.
+      const expect = policyFromMessage(rules.m);
+      want(h.ai === expect,
+        `${r.name} ${view}: AI access policy is "${h.ai}" but the check message reads "${expect}"`);
     }
   }
 
@@ -1143,6 +1151,9 @@ function check() {
           continue;
         }
         if (HTTP_STATUS_KEYS.has(key)) {
+          // No value: the build could not read one (noValue). A message this file
+          // can word must carry its word, so null is only allowed without one.
+          if (c.v === null && (c.s === 'pass' || fail2xxWord(c.m) === null)) continue;
           if (c.s === 'pass') {
             want(/^2\d\d$/.test(c.v || ''),
               `${r.name} ${view} ${key}: check passed but its panel value "${c.v}" is not a 2xx status`);
@@ -1160,13 +1171,8 @@ function check() {
           }
         } else if (WORD_RULES[key]) {
           const expect = wordFrom(key, c.m);
-          want(expect !== null,
-            `${r.name} ${view} ${key}: message is one neither the build nor this check recognises, ` +
-            `so its panel value cannot be verified: "${c.m}"`);
-          if (expect !== null) {
-            want(c.v === expect,
-              `${r.name} ${view} ${key}: panel value is "${c.v}" but the check message reads "${expect}"`);
-          }
+          want(c.v === expect,
+            `${r.name} ${view} ${key}: panel value is "${c.v}" but the check message reads "${expect}"`);
         }
       }
     }
@@ -1228,6 +1234,10 @@ if (CHECK) {
   writeFileSync(PAGE, withStatic.slice(0, start) + JSON.stringify(data) + withStatic.slice(end));
   // Keep md/axbeat.md (the Markdown copy agents get) in step with the bake.
   writeMarkdown();
+  if (unreadable.length) {
+    console.warn(`axbeat-data: UNREADABLE: ${unreadable.length} value(s) baked with no tag. Scores are not affected; add a rule for each:`);
+    for (const u of unreadable) console.warn(`  ${u}`);
+  }
   const levels = data.rows.flatMap((r) => [r.site.level, r.docs.level]);
   console.log(
     `axbeat-data: baked ${data.rows.length} chains (${levels.length} hosts) from ${path.relative(ROOT, scanPath)}\n` +

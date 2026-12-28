@@ -273,7 +273,10 @@ Personal Agent Protocol file held the whole board): left out of that host's
 score, so it reads 8/17 rather than 8/18, with nothing extra on the row; the
 opened panel lists it in its own Unconfirmed group under Missing, with a one-line
 explanation and "no answer" as each check's value (it counts neither for nor against). The cap is `MAX_NOT_CHECKED` in both this script and
-ax-audit's `bin/gate.mjs`; keep them equal. There is deliberately **no GitHub token**: baking and
+ax-audit's `bin/gate.mjs`; keep them equal. Wording the bake doesn't know never
+holds the board (since 28 Dec 2026, when one new sentence about Base's agent card
+stopped all 44 hosts): the check keeps Cloudflare's pass or fail, its small tag is
+left blank, and the bake log lists it under `UNREADABLE` so a rule can be added. There is deliberately **no GitHub token**: baking and
 committing the numbers makes a re-scan a reviewable diff and keeps builds hermetic.
 
 Two rules that are easy to break by accident:
