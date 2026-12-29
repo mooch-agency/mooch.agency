@@ -230,7 +230,7 @@ commit, or the index goes stale and CI says so.
 
 ## AXBeat (`/axbeat`)
 
-The public agent-experience board for the top 22 L2s. Two hosts per chain, the
+The public agent-experience board for the top L2s. Two hosts per chain, the
 website and the docs, each ranked on how many of Cloudflare's scored
 agent-readiness checks it passes, republished unaltered.
 
@@ -322,9 +322,14 @@ no locked chain moves). A chain ETHBEAT moves to another category but still
 lists stays (BOB, now in Others): we rank L2s. A chain ETHBEAT archives leaves
 ax-audit's targets and is marked `archived: { on, note }` in
 `scripts/axbeat-chains.json` (the note is a record for us, not shown); the bake freezes its last published row off the
-page into `data.archived`, shown greyed and unranked under the board, so its
+page into `data.archived`, shown greyed and unranked inside one folded
+"Archived (n)" line under the board (Tahi, 27 Dec: no trail of dead chains), so its
 `/axbeat#<slug>` link still lands (Ethscriptions, 12 Dec). Never type an
-archived row's numbers in.
+archived row's numbers in. A chain that announces it is closing is archived on its
+own notice, before ETHBEAT does (Abstract, 27 Dec). Both repos change together:
+the bake fails if only one has. Previous ranks leave the archived chain out, so
+the chains below it don't show a climb they didn't make. Hand-written copy never
+says how many L2s are on the board (Tahi, 27 Dec), so it can't go stale.
 
 **AXBeat measures, Mooch fixes (added 26 Dec 2026).** AXBeat's main action is
 requesting a report: the form in each opened row, under the board, and in a

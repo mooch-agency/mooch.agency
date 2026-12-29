@@ -65,7 +65,7 @@ Products we ship, prompts you can steal, things we built for fun.
 
 - [Prompt Say Less Cuts Claude Code fluff by 71%. Steal it→](https://mooch.agency/say-less)
 
-- [Product · Live AXBeat The top 22 L2s, ranked on how well agents read their website and docs. See the board→](https://mooch.agency/axbeat)
+- [Product · Live AXBeat The top L2s, ranked on how well agents read their website and docs. See the board→](https://mooch.agency/axbeat)
 
 - [Product · Live tone*of*voice.app Professional tone of voice guidelines in seconds. Try it→](https://toneofvoice.app)
 

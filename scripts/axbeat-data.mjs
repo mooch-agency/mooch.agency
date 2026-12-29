@@ -2,7 +2,7 @@
 // ---------------------------------------------------------------------------
 // axbeat-data.mjs: bakes the AXBeat board data into axbeat.html.
 //
-// AXBeat republishes Cloudflare's agent-readiness scan for the top 22 L2s, one
+// AXBeat republishes Cloudflare's agent-readiness scan for the top L2s, one
 // website host and one docs host each, ranked on how many of the scan's scored
 // checks each host passes. The scan itself lives in the private
 // `ax-audit` repo; this script is the only bridge between the two, and it runs
@@ -658,6 +658,10 @@ function slugClash(rows) {
 // Re-baking the scan that is already on the page carries its `was` forward
 // unchanged; otherwise a second bake of the same scan would compare the board
 // with itself and zero every move.
+//
+// A chain archived since then is left out of the previous ranks too (added 27 Dec
+// 2026, Abstract). It leaves from the middle of the board, and counting it would
+// show every chain below it as up one place for doing nothing.
 // ---------------------------------------------------------------------------
 const VIEWS = ['site', 'docs'];
 
@@ -674,11 +678,15 @@ function ranked(rows, view) {
 
 function movesFrom(data, prevData) {
   if (!prevData || !Array.isArray(prevData.rows) || !prevData.rows.length) return data;
+  const gone = new Set((data.archived || []).map((r) => r.slug));
   if (prevData.scannedAt === data.scannedAt) {
     // Same scan re-baked: keep the comparison it already shipped with.
     if (!prevData.prev) return data;
-    const was = new Map(prevData.rows.map((r) => [r.slug, r.was ?? null]));
-    return { ...data, prev: prevData.prev, rows: data.rows.map((r) => ({ ...r, was: was.get(r.slug) ?? null })) };
+    const left = prevData.rows.filter((r) => gone.has(r.slug) && r.was);
+    const closeUp = (w, v) => ({ ...w[v], r: w[v].r - left.filter((l) => l.was[v].r < w[v].r).length });
+    const was = new Map(prevData.rows.map((r) =>
+      [r.slug, r.was ? Object.fromEntries(VIEWS.map((v) => [v, closeUp(r.was, v)])) : null]));
+    return { ...data, prev: { ...prevData.prev, count: prevData.prev.count - left.length }, rows: data.rows.map((r) => ({ ...r, was: was.get(r.slug) ?? null })) };
   }
   if (Number.isNaN(Date.parse(prevData.scannedAt)) || Date.parse(prevData.scannedAt) > Date.parse(data.scannedAt)) {
     die(`the previous board (${prevData.scannedAt}) is not a date before this scan (${data.scannedAt})`);
@@ -690,10 +698,11 @@ function movesFrom(data, prevData) {
   const bad = prevRows.find((r) => typeof r.slug !== 'string' || r.slug !== slugFrom(r.name) || !r.site || !r.docs);
   if (bad) die(`the previous board's row "${bad.name}" has no usable slug or is missing a host`);
   if (slugClash(prevRows)) die(`the previous board has two rows on #${slugClash(prevRows)}`);
-  const before = Object.fromEntries(VIEWS.map((v) => [v, ranked(prevRows, v)]));
+  const stayed = prevRows.filter((r) => !gone.has(r.slug));
+  const before = Object.fromEntries(VIEWS.map((v) => [v, ranked(stayed, v)]));
   return {
     ...data,
-    prev: { scannedAt: prevData.scannedAt, count: prevRows.length },
+    prev: { scannedAt: prevData.scannedAt, count: stayed.length },
     rows: data.rows.map((r) => ({
       ...r,
       was: before.site[r.slug] ? { site: before.site[r.slug], docs: before.docs[r.slug] } : null,
@@ -705,8 +714,9 @@ function movesFrom(data, prevData) {
 // Archived chains (added 12 Dec 2026, Ethscriptions).
 //
 // The board follows L2Beat (renamed ETHBEAT): when it archives a chain, so do
-// we. The chain leaves ax-audit's targets, so it is no longer scanned, but its
-// row stays on the page, greyed, unranked, under the board, with the last
+// we. We also archive on the chain's own notice that it is closing (Abstract,
+// 27 Dec 2026), which can come before ETHBEAT's. The chain leaves ax-audit's targets, so it is no longer scanned, but its
+// row stays on the page, greyed, unranked, folded under the board, with the last
 // scores we published for it. Links already sent to /axbeat#<slug> still land.
 //
 // Those scores are never typed in. The first bake after a chain is archived
@@ -716,7 +726,7 @@ function movesFrom(data, prevData) {
 // a row with numbers from nowhere.
 //
 // Marked in scripts/axbeat-chains.json as
-//   "archived": { "on": "YYYY-MM-DD", "note": "why, for a reader" }
+//   "archived": { "on": "YYYY-MM-DD", "note": "why, for our record, not shown" }
 // Baked as data.archived[]: { name, slug, logo, on, note, scannedAt, site, docs },
 // each view { url, found, total, levelName }, counted by scoredCount().
 // ---------------------------------------------------------------------------
@@ -885,6 +895,24 @@ function scanDate(data, month = 'long') {
 // Short month, so the nav stays on one line on phones.
 const navDate = (data) => `Scanned ${scanDate(data, 'short')}`;
 
+// The no-JavaScript copy of the page's archivedFold(): one line that opens, as a
+// native <details>.
+function archivedBoard(archived) {
+  if (!archived?.length) return '';
+  return `
+<details class="archfold"><summary>Archived (${archived.length})</summary>
+<table class="board">
+<thead><tr><th scope="col">Chain</th><th scope="col">Website score</th><th scope="col">Docs score</th></tr></thead>
+<tbody>
+${archived.map((r) =>
+    `<tr id="${esc(r.slug)}" class="archived">` +
+    `<td><span class="chainname"><img class="chainlogo" src="${esc(r.logo)}" alt="" width="20" height="20" loading="lazy">` +
+    `<span class="brand">${esc(r.name)}</span></span><span class="brandurl">${esc(r.site.url)}</span></td>` +
+    `<td><span class="snum">${r.site.found}/${r.site.total}</span> ${esc(r.site.levelName)}</td>` +
+    `<td><span class="snum">${r.docs.found}/${r.docs.total}</span> ${esc(r.docs.levelName)}</td></tr>`).join('\n')}
+</tbody></table></details>`;
+}
+
 function staticBoard(data) {
   const when = scanDate(data);
   // Ranked the way the board opens: checks found on the website view, not
@@ -936,13 +964,8 @@ ${list.map((r, i) => {
     `<span class="brand">${esc(r.name)}</span></span><span class="brandurl">${esc(r.site.url)}</span></td>` +
     `<td><span class="snum">${site.found}/${site.total}</span>${move(r, 'site')} ${esc(r.site.levelName || LEVEL_NAME[r.site.level])}</td>` +
     `<td><span class="snum">${docs.found}/${docs.total}</span>${move(r, 'docs')} ${esc(r.docs.levelName || LEVEL_NAME[r.docs.level])}</td></tr>`;
-}).join('\n')}${(data.archived || []).map((r) =>
-  `\n<tr id="${esc(r.slug)}" class="archived"><td class="rank"></td>` +
-    `<td><span class="chainname"><img class="chainlogo" src="${esc(r.logo)}" alt="" width="20" height="20" loading="lazy">` +
-    `<span class="brand">${esc(r.name)}</span><span class="archtag">Archived</span></span><span class="brandurl">${esc(r.site.url)}</span></td>` +
-    `<td><span class="snum">${r.site.found}/${r.site.total}</span> ${esc(r.site.levelName)}</td>` +
-    `<td><span class="snum">${r.docs.found}/${r.docs.total}</span> ${esc(r.docs.levelName)}</td></tr>`).join('')}
-</tbody></table></div>
+}).join('\n')}
+</tbody></table></div>${archivedBoard(data.archived)}
 <aside class="askband"><div><p class="askband-h">Get the full report</p><p>Get the full AXBeat report for your L2 with what to fix first.</p></div><a class="pill" href="mailto:hey@mooch.agency?subject=AXBeat%3A%20report%20request">Get your report <span class="arrow" aria-hidden="true">→</span></a></aside>
 <p class="boardfoot"><a class="secondary" href="/ax-sprint">Talk to us about fixing your AX</a></p>
 </div>`;

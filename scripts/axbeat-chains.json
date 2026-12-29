@@ -25,8 +25,8 @@
     "the scan, so a rename upstream cannot leave a stale note behind.",
     "",
     "  archived  { on, note }: the chain has left the scan because ETHBEAT archived",
-    "        it. Its row stays under the board, greyed, with the last published",
-    "        scores, frozen by the bake (see archivedFrom in axbeat-data.mjs)."
+    "        it or it announced it is closing. Its row stays folded under the",
+    "        board, greyed, with the last published scores, frozen by the bake (see archivedFrom in axbeat-data.mjs)."
   ],
   "chains": {
     "Base": { "logo": "/axbeat-logos/base.png" },
@@ -48,7 +48,13 @@
     },
     "Katana": { "logo": "/axbeat-logos/katana.png" },
     "BOB": { "logo": "/axbeat-logos/bob.png" },
-    "Abstract": { "logo": "/axbeat-logos/abstract.png" },
+    "Abstract": {
+      "logo": "/axbeat-logos/abstract.png",
+      "archived": {
+        "on": "2026-12-27",
+        "note": "Archived on 27 Dec 2026, on Abstract’s own notice that it is winding down."
+      }
+    },
     "Scroll": { "logo": "/axbeat-logos/scroll.png" },
     "Taiko Alethia": { "name": "Taiko", "logo": "/axbeat-logos/taiko.png" },
     "ADI Chain": { "logo": "/axbeat-logos/adi.png" },
